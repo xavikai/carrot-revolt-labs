@@ -213,6 +213,7 @@ export const CASES = [
   { id: 'ground', q: 'The courtyard, 8 × 6 m', a: 'tile', why: 'A big surface with no edges of its own: a texture that repeats in U and V.' },
   { id: 'statue', q: 'The statue of the founder in the middle of the courtyard', a: 'unique', why: 'A one-off shape seen up close: nothing on it repeats, so it earns its own texture.' },
   { id: 'edges', q: 'The chamfered edges of the pedestal', a: 'trim', why: 'Thin and long, always the same profile: a bevel strip.' },
+  { id: 'village', q: 'The low-poly trees and barrels in the background', a: 'palette', why: 'Simple shapes, always small on screen: they only need colour, and all of them can share one tiny texture.' },
   { id: 'crates', q: 'A pile of cut stones, each one a different box', a: 'hotspot', why: 'Boxes of any size are the best case for hotspots: select, one key, done.' },
 ];
-export const ANSWERS = { trim: 'Trim sheet', hotspot: 'Hotspot', tile: 'Tileable', unique: 'Unique' };
+export const ANSWERS = { trim: 'Trim sheet', hotspot: 'Hotspot', tile: 'Tileable', palette: 'Palette', unique: 'Unique' };

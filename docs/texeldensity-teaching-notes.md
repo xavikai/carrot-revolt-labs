@@ -35,5 +35,5 @@ Texel density = texture pixels per metre of surface = texture size × √(UV are
 ## Simulation notes
 - The 3D view paints each texture procedurally at its real resolution (bilinear, with a mip-like limit), so blur follows the density without huge images in memory.
 - The pixel loupe resamples the brick pattern at the texel grid, then shows what a screen at that distance would display.
-- Links: Trim Sheet Lab (strip heights from density), UV Unwrap Lab.
+- Links: Game Texturing Techniques (strip heights from density), UV Unwrap Lab.
 - Wireframe (3D header, every step) draws the edges and vertices of the quads. Step a4 uses it to show why a plane without divisions cannot keep density with a trim sheet: one face can only sit on one zone; a strip taller or shorter than its zone is stretched vertically (e.g. one quad on the 1.5 m brick zone: 512 × 384 px/m).

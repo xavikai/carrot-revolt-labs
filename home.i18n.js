@@ -28,6 +28,10 @@ export default {
     "ca": "Corbes · repetició · màscares",
     "es": "Curvas · repetición · máscaras"
   },
+  "Open Game Texturing Techniques": {
+    "ca": "Obre Tècniques de textura per a videojocs",
+    "es": "Abre Técnicas de textura para videojuegos"
+  },
   "Open Math Lab": {
     "ca": "Obre el Math Lab",
     "es": "Abre el Math Lab"
@@ -280,17 +284,21 @@ export default {
     "ca": "Com reacciona una superfície a la llum, com el detall d'una escultura es converteix en imatges, i com una sola textura pot vestir tot un decorat.",
     "es": "Cómo reacciona una superficie a la luz, cómo el detalle de una escultura se convierte en imágenes, y cómo una sola textura puede vestir todo un decorado."
   },
-  "Build a medieval wood and stone trim sheet from scratch and use it: choose the texel density from the platform and the camera, plan the strips, model the high poly at real scale, bake normal and ID maps in Blender, texture it in Substance Painter with ID masks, put UV islands on the strips with G, S and R, round edges with bevel strips and Weighted Normal, and texture many props with one material. Then go one step further with hotspots: a sheet of rectangles and one key for a whole building.": {
-    "ca": "Construeix des de zero un trimsheet medieval de fusta i pedra i fes-lo servir: tria la texel density a partir de la plataforma i la càmera, planifica les franges, modela el high poly a escala real, fes el bake del normal i l'ID a Blender, textura'l a Substance Painter amb màscares d'ID, posa illes UV a les franges amb G, S i R, arrodoneix vores amb franges de bisell i Weighted Normal, i textura molts props amb un sol material. Després fes un pas més amb els hotspots: un full de rectangles i una sola tecla per a tot un edifici.",
-    "es": "Construye desde cero un trimsheet medieval de madera y piedra y úsalo: elige la texel density a partir de la plataforma y la cámara, planifica las franjas, modela el high poly a escala real, haz el bake del normal y el ID en Blender, texturízalo en Substance Painter con máscaras de ID, pon islas UV en las franjas con G, S y R, redondea bordes con franjas de bisel y Weighted Normal, y texturiza muchos props con un solo material. Después da un paso más con los hotspots: una hoja de rectángulos y una sola tecla para todo un edificio."
+  "Texture a whole level with few images. Build a medieval trim sheet from scratch, with bakes in Blender and Substance Painter, and use it on walls, beams and chests. Give every face of a gatehouse its rectangle with hotspots. Colour a low-poly village with one tiny palette or gradient texture. Then choose the right technique for each surface.": {
+    "ca": "Textura tot un nivell amb poques imatges. Fes un trimsheet medieval des de zero, amb bakes a Blender i Substance Painter, i fes-lo servir en parets, bigues i cofres. Dona a cada cara d'una porta de castell el seu rectangle amb hotspots. Pinta un poble low poly amb una sola textura minúscula de paleta o de gradients. Després tria la tècnica adequada per a cada superfície.",
+    "es": "Texturiza todo un nivel con pocas imágenes. Haz un trimsheet medieval desde cero, con bakes en Blender y Substance Painter, y úsalo en paredes, vigas y cofres. Da a cada cara de una puerta de castillo su rectángulo con hotspots. Pinta un pueblo low poly con una sola textura minúscula de paleta o de gradientes. Después elige la técnica adecuada para cada superficie."
   },
-  "Texel density · bake · Painter · UVs · hotspots": {
-    "ca": "Texel density · bake · Painter · UVs · hotspots",
-    "es": "Texel density · bake · Painter · UVs · hotspots"
+  "Game Texturing Techniques": {
+    "ca": "Tècniques de textura per a videojocs",
+    "es": "Técnicas de textura para videojuegos"
   },
-  "STRIPS · U REPEAT": {
-    "ca": "FRANGES · REPETICIÓ EN U",
-    "es": "FRANJAS · REPETICIÓN EN U"
+  "Trim sheets · hotspots · palettes · gradients": {
+    "ca": "Trimsheets · hotspots · paletes · gradients",
+    "es": "Trimsheets · hotspots · paletas · gradientes"
+  },
+  "SHARED TEXTURES": {
+    "ca": "TEXTURES COMPARTIDES",
+    "es": "TEXTURAS COMPARTIDAS"
   },
   "12 / TEXTURING": {
     "ca": "12 / TEXTURITZAT",

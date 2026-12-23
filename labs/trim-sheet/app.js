@@ -1,4 +1,4 @@
-// Trim Sheet Lab: a Blender-style UV Editor over a medieval trim sheet, with a live 3D view.
+// Game Texturing Techniques: a Blender-style UV Editor over a medieval trim sheet, with a live 3D view.
 import * as THREE from 'three';
 import { OrbitControls } from '../../vendor/OrbitControls.js';
 import { RoomEnvironment } from '../../vendor/RoomEnvironment.js';
@@ -6,14 +6,16 @@ import { SIZE, DENSITY, TYPES, TYPE_IDS, HEIGHTS, PADS, PALETTES, DEFAULT_STRIPS
 import { paintSheet, mip, fields, bakeNormal, bakeID, aoCurvature, grayCanvas, composeLayers, flipGreen } from './paint.js?v=4';
 import { report, problem, islandFaces, bbox, cloneUV, translate, scale as scaleUV, rotate as rotateUV, followActiveQuads, alignRotation, fitToTrim, density, cornerNormals } from './uv.js?v=2';
 import { propOf, solvedUV } from './props.js?v=2';
-import { STAGES, CHAPTERS, QUIZ, startState, meshOf, layoutInfo, reports, MESH_SCENES } from './stages.js?v=4';
+import { STAGES, CHAPTERS, QUIZ, startState, meshOf, layoutInfo, reports, MESH_SCENES } from './stages.js?v=5';
 import { PLATFORMS, PLATFORM_IDS, TD_STEPS, screenPxPerM, targetTD, platformTD, sharpness, SHEET_SIZES, sheetNeed, rightSheet, setMB, PROJECTS, SET_METRES, padFor } from './plan.js?v=1';
 import { DEPTH, MAX_H, PLANE_M, MATERIALS, MATERIAL_OF, normalReport, idReport, ENGINES, PAINTER_MAPS, MAP_NAMES, ID_SOURCES, DIAG, painterReport, SMART, layerReport, wearReport, EXPORTS } from './bake.js?v=1';
-import { createHotspotUI, HS_CAMS } from './hotspot-ui.js?v=1';
+import { createPaletteUI, PAL_CAMS } from './palette-ui.js?v=1';
+import paletteDictionary from './i18n-palette.js?v=1';
+import { createHotspotUI, HS_CAMS } from './hotspot-ui.js?v=2';
 import { t, tr, onLangChange, addDictionary } from '../../i18n.js';
 import dictionary from './i18n.js?v=3';
-import hotspotDictionary from './i18n-hotspot.js?v=1';
-addDictionary(dictionary); addDictionary(hotspotDictionary);
+import hotspotDictionary from './i18n-hotspot.js?v=2';
+addDictionary(dictionary); addDictionary(hotspotDictionary); addDictionary(paletteDictionary);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -73,9 +75,9 @@ const grid = new THREE.GridHelper(12, 24, 0x555555, 0x474747); scene3.add(grid);
 const world = new THREE.Group(); scene3.add(world);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.38 })); floor.position.y = -0.006; floor.receiveShadow = true; scene3.add(floor);
 let dirty = true, meshObj = null, overlayObj = null, faceOfTri = [];
-const CAMS = { ...HS_CAMS, platform: [[0, 1.2, 2.5], [0, 1.2, 0]], sheetsize: [[0, 1.4, 3.8], [0, 1.2, 0]], highpoly: [[2.4, 2.0, 4.8], [0, 1.25, 0]], bake: [[1.4, 1.7, 4.9], [0, 1.25, 0]], painter: [[1.4, 1.7, 4.9], [0, 1.25, 0]], wall: [[1.8, 1.7, 6.2], [0, 0.95, 0]], column: [[1.9, 1.6, 3.4], [0, 0.7, 0]], chest: [[1.6, 1.3, 2.1], [0, 0.25, 0]], beam: [[2.3, 2.0, 3.9], [0, 0.6, 0]], all: [[0.5, 3.5, 9.6], [0, 0.5, -0.1]], board: [[0, 1.4, 3.8], [0, 1.2, 0]] };
+const CAMS = { ...HS_CAMS, ...PAL_CAMS, platform: [[0, 1.2, 2.5], [0, 1.2, 0]], sheetsize: [[0, 1.4, 3.8], [0, 1.2, 0]], highpoly: [[2.4, 2.0, 4.8], [0, 1.25, 0]], bake: [[1.4, 1.7, 4.9], [0, 1.25, 0]], painter: [[1.4, 1.7, 4.9], [0, 1.25, 0]], wall: [[1.8, 1.7, 6.2], [0, 0.95, 0]], column: [[1.9, 1.6, 3.4], [0, 0.7, 0]], chest: [[1.6, 1.3, 2.1], [0, 0.25, 0]], beam: [[2.3, 2.0, 3.9], [0, 0.6, 0]], all: [[0.5, 3.5, 9.6], [0, 0.5, -0.1]], board: [[0, 1.4, 3.8], [0, 1.2, 0]] };
 // The hotspot scenes are wide: in a narrow view the camera steps back so that nothing is cut off.
-function frame(kind) { let [p, tg] = CAMS[kind] || CAMS.wall; if (HS_CAMS[kind]) { const k = Math.max(1, 0.98 / camera.aspect); p = p.map((v, i) => tg[i] + (v - tg[i]) * k); } camera.fov = 35; camera.updateProjectionMatrix(); camera.position.set(...p); controls.target.set(...tg); controls.update(); if (kind === 'platform') gameCamera(); dirty = true; }
+function frame(kind) { let [p, tg] = CAMS[kind] || CAMS.wall; if (HS_CAMS[kind] || PAL_CAMS[kind]) { const k = Math.max(1, 0.98 / camera.aspect); p = p.map((v, i) => tg[i] + (v - tg[i]) * k); } camera.fov = 35; camera.updateProjectionMatrix(); camera.position.set(...p); controls.target.set(...tg); controls.update(); if (kind === 'platform') gameCamera(); dirty = true; }
 const matOf = (map, normalMap) => new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.82, metalness: 0, side: THREE.FrontSide, shadowSide: THREE.DoubleSide });
 const overlayMat = new THREE.MeshBasicMaterial({ color: 0xffa629, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
 const hoverMat = new THREE.MeshBasicMaterial({ color: 0x4fc3ff, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
@@ -805,14 +807,20 @@ function spGestureRange(el) { const sp = el.dataset.sp, st = S.st; if (!spGestur
 
 // ─── Hotspot steps and the offset test (hotspot-ui.js) ───────────────────────
 function commit(fn, before = null) { if (before) { S.undo.push(before); if (S.undo.length > 60) S.undo.shift(); S.redo = []; } else pushUndo(); fn(S.st); changed(); }
-const HS = createHotspotUI({
+const SHARED = {
   THREE, S, ctx, uvHost, V, toScr, world, grid, overlayMat, hoverMat, commit, renderProps, msg, statRow,
   disposables: { push: (...m) => materialCache.push(...m) }, redraw: () => { dirty = true; }, redrawUV: () => { uvDirty = true; }, build: () => { build3D(); },
   texture: (c, color) => { const x = new THREE.CanvasTexture(c); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 8; x.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace; return x; },
   colorSheet: () => colorImg([{ mat: 'wood', mask: 'wood', edge: true, dirt: true }, { mat: 'stone', mask: 'stone', edge: true, dirt: true }, { mat: 'iron', mask: 'iron', dirt: true }]),
-});
+  light: (s, env) => { sun.intensity = s; scene3.environmentIntensity = env; },
+  frame: kind => frame(kind),
+  paletteProps: () => PAL.props(), paletteSample: () => PAL.sample(),
+};
+const HOT = createHotspotUI(SHARED), PAL = createPaletteUI(SHARED);
+// One editor at a time: calls go to the one that owns the current scene.
+const HS = new Proxy({}, { get: (_, k) => k === 'owns' ? () => HOT.owns() || PAL.owns() : k === 'enter' ? () => { HOT.enter(); PAL.enter(); } : (...a) => (PAL.owns() ? PAL : HOT)[k](...a) });
 $('#props').addEventListener('click', e => { const b = e.target.closest('button[data-hs]'); if (b) HS.action(b.dataset.hs, b.dataset.v, b); });
-$('#props').addEventListener('change', e => { const el = e.target.closest('select[data-hs], input[type=checkbox][data-hs]'); if (el) HS.action(el.dataset.hs, el.dataset.v, el); });
+$('#props').addEventListener('change', e => { const el = e.target.closest('select[data-hs], input[type=checkbox][data-hs], input[type=color][data-hs]'); if (el) HS.action(el.dataset.hs, el.dataset.v, el); });
 $('#props').addEventListener('input', e => { const el = e.target.closest('input[type=range][data-hs]'); if (el) HS.slide(el); });
 $('#props').addEventListener('pointerover', e => HS.hoverCase(e.target.closest('[data-case]')?.dataset.case ?? null));
 $('#props').addEventListener('pointerleave', () => HS.hoverCase(null));
@@ -931,4 +939,4 @@ canvas.addEventListener('contextmenu', e => { e.preventDefault(); if (S.modal) c
 // ─── Start ───────────────────────────────────────────────────────────────────
 resizeUV(); resize3D(); enterStep();
 // For tests and debugging.
-window.__trim = { HS, debugReports: () => JSON.stringify(reports(S.st).filter(r => !r.ok)), S, STAGES, islandFaces: id => islandFaces(meshOf(S.st), id), strip: type => stripOf(type), solve: () => { step().solve(S.st); changed(); }, go: (a, b) => { saveData(); S.stageIndex = a; S.step = b; enterStep(); }, select: ids => { S.sel = new Set(ids); changed(false); }, toScr, V };
+window.__trim = { HS, PAL, HOT, debugReports: () => JSON.stringify(reports(S.st).filter(r => !r.ok)), S, STAGES, islandFaces: id => islandFaces(meshOf(S.st), id), strip: type => stripOf(type), solve: () => { step().solve(S.st); changed(); }, go: (a, b) => { saveData(); S.stageIndex = a; S.step = b; enterStep(); }, select: ids => { S.sel = new Set(ids); changed(false); }, toScr, V };

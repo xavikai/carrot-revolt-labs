@@ -1,4 +1,6 @@
-# Trim Sheet Lab — teaching notes
+# Game Texturing Techniques — teaching notes
+
+Formerly Trim Sheet Lab. The folder is still `labs/trim-sheet`, so old links, embeds and saved progress keep working.
 
 Explanations are in Catalan or Spanish. Blender's editor and operator names (UV Editor, Follow Active Quads, Align Rotation, Pivot, Individual Origins, Bevel, Weighted Normal, Shade Smooth, Smooth by Angle…) stay in English. The key names are also Blender's.
 
@@ -117,7 +119,6 @@ A 1024 × 1024 stone sheet at 512 px/m with 12 closed panels and 3 trims. Panels
 | a1 One key, a whole gatehouse | 55 faces | all fitted, and the two pairs of lintel faces fitted as one surface |
 | a2 When nothing fits | wall of 4 × 2 m and a stair | the wall on rectangles at ≤ ×1.25 and the stair side on the Fill |
 | a3 Break the repetition | 18 equal faces | four looks or more, and no stone with the rain sideways or upwards |
-| a4 Strip, hotspot, tileable or unique? | courtyard | the six parts right |
 
 ### Teaching points worth stopping on
 - **o1**: let the class vote before clicking. The cornice question links with stage 1: only U is free.
@@ -138,3 +139,25 @@ A 1024 × 1024 stone sheet at 512 px/m with 12 closed panels and 3 trims. Panels
 - The shortcuts are the ones of Scythe; other tools use their own.
 - The stretch shown is the worst side, not the area.
 - In c2 the turned stones are fixed (two of three), so the effect is always visible.
+
+## Palettes and gradients (stages 13–14) · `palette.js`, `palette-ui.js`
+
+One 64 × 64 px image with 8 columns, always in the same order: plaster, stone, wood, clay, leaves, water, metal, light. Light at the top, dark at the bottom. As a palette each column has 8 flat steps; as a gradient it is continuous. The level has 13 assets and the ground.
+
+| Step | Check |
+|---|---|
+| p1 One colour, one cell | the six parts of the house and the tree on their column, any row |
+| p2 Keep the colours clean | no neighbour colours (Point filter, or islands as a point), no mixed blocks (no compression, or 4 px per colour or more), 64 px or less. Several answers are valid |
+| g1 Stretch the island over the gradient | walls, roof and leaves: right column, light above, at least half of the gradient |
+| g2 One texture, a whole level | three of the four textures seen and one gradient edited |
+| g3 Metal, water and light with the same UVs | only metal metallic (roughness ≤ 0.5), water ≤ 0.3, only light emissive, the rest ≥ 0.6 |
+
+- **p1**: ask why overlapping islands are fine here and were not in a unique texture. Link with the lightmaps limit in g3.
+- **p2**: change one setting at a time. With 1 px per colour, turn off only the compression, then only the filter.
+- **g1**: switch to Unlit before and after. The light is in the texture.
+- **g2**: recolour the leaves in pink and ask what else changed (the grass: same column).
+- Simplifications: the compression is a simplified BC1 (two colours and two mixes per 4 × 4 block); mipmaps are only explained; the cost of the unique textures assumes 1 byte per pixel (BC7), without mipmaps.
+- Sources: the itch.io article (small sizes, Point filter, no compression, light at the top of the column, stretching islands, limits) and 80 Level (gradient strips, snapping islands, editing the palette without touching the model). The engine settings, extra maps and lightmap channel are general knowledge.
+
+## Choose the technique (stage 15)
+Step a4, now with palettes as a fifth answer and seven parts. The order of the lab goes from most to least detail in the shared texture.

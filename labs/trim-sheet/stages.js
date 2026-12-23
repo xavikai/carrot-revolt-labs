@@ -3,7 +3,8 @@ import { TYPES, TYPE_IDS, DEFAULT_LAYOUT, DEFAULT_PAD, DEFAULT_STRIPS, stripsOf,
 import { scene, solvedUV, scatter, arc } from './props.js?v=2';
 import { report, islandFaces, bbox, place } from './uv.js?v=2';
 import { PLATFORMS, platformTD, rightSheet, PROJECTS } from './plan.js?v=1';
-import { copyPatches, UNCUT, SHEET, PANELS, TRIMS, goodAsset, cut, kitScores, GOOD, MATCH_Q, bevelReport, assetReport, flagReport, gateReport, wallReport, repeatReport, GATE, CASES, isTrim } from './hotspot.js?v=1';
+import { paletteReport, goodPalette, bleedReport, gradReport, startGradients, goodGradients, themeReport, startMaps, goodMaps, mapsReport, colOf } from './palette.js?v=1';
+import { copyPatches, UNCUT, SHEET, PANELS, TRIMS, goodAsset, cut, kitScores, GOOD, MATCH_Q, bevelReport, assetReport, flagReport, gateReport, wallReport, repeatReport, GATE, CASES, isTrim } from './hotspot.js?v=2';
 import { PLANE_M, MAX_H, defaultBake, defaultPainterBake, normalReport, idReport, painterReport, layerReport, wearReport, rightMaterials } from './bake.js?v=1';
 export const MESH_SCENES = new Set(['wall', 'column', 'chest', 'beam', 'all']);
 
@@ -24,6 +25,8 @@ export function defaultState() {
     pb: defaultPainterBake(), pbaked: null, layers: [], exportPreset: 'unity',
     // Offset test and hotspots.
     offset: 0, healed: '', patches: [], bevelDeg: 20, bevelPx: 12, grid: 32, gate: {}, cols: 1, rows: 1, fitted: false, fill: false, random: false, seed: 1, answers: {},
+    // Palettes and gradients.
+    pal: {}, cell: 8, filter: 'point', compress: false, fillCell: false, grads: {}, unlit: false, theme: 'day', seen: {}, edits: {}, maps: [],
   };
 }
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -55,7 +58,7 @@ export const QUIZ = [
 ];
 // ─── Stages ──────────────────────────────────────────────────────────────────
 export const SEAM_CELLS = 32;
-export const CHAPTERS = [{ from: 0, name: 'Build the sheet' }, { from: 6, name: 'Use the strips' }, { from: 9, name: 'Hotspots' }];
+export const CHAPTERS = [{ from: 0, name: 'Build the sheet' }, { from: 6, name: 'Use the strips' }, { from: 9, name: 'Hotspots' }, { from: 12, name: 'Palettes and gradients' }, { from: 14, name: 'Everything together' }];
 export const STAGES = [
   {
     id: 'read', name: 'Read a trim sheet', sub: 'Strips · U repeat · quiz',
@@ -397,7 +400,7 @@ export const STAGES = [
     ],
   },
   {
-    id: 'hfit', name: 'Texture with hotspots', sub: 'One key · fill · variety · when to use',
+    id: 'hfit', name: 'Texture with hotspots', sub: 'One key · fill · variety',
     steps: [
       {
         id: 'a1', title: 'One key, a whole gatehouse',
@@ -426,9 +429,69 @@ export const STAGES = [
         check: s => repeatReport(s).ok,
         solve: s => { s.random = true; s.patches.forEach(p => { p.mirrorX = !isTrim(p); p.mirrorY = false; if (!isTrim(p)) p.rotate = false; }); s.seed = 3; },
       },
+    ],
+  },
+  {
+    id: 'palette', name: 'Colour palettes', sub: 'One cell per part · import settings',
+    steps: [
       {
-        id: 'a4', title: 'Strip, hotspot, tileable or unique?',
-        text: 'Hotspots do not replace trim sheets: they are one more tool, and a real scene mixes them all. Look at the shape of each surface. Long and thin: a strip. Many flat rectangles of different sizes: hotspots. Huge and without edges: a tileable texture. One of a kind and seen up close: a unique texture. Choose for the six parts of this courtyard.',
+        id: 'p1', title: 'One colour, one cell',
+        text: 'Sometimes a model needs no detail at all: only flat, well-chosen colours. Then one tiny image is enough. This one has 64 colours, in columns by family, from light to dark. Every part of the model puts its UV island inside one cell and takes its colour. The island may be squashed or overlap others: inside a flat colour nobody can tell. Colour this house and its tree. When you finish, you will see the rest of the level, which uses the same image.',
+        how: ['Select a part of the house in the 3D view or in the side panel.', 'Click a cell of the palette: walls on Plaster, roof on Clay, door and trunk on Wood, windows on Light, chimney on Stone and leaves on Leaves.', 'Try other rows of the same column: the family stays and the tone changes.'],
+        why: 'All the assets of the level share one material, so the engine can draw them together, and a new asset costs no texture at all. In Blender: select the faces, <b>S 0</b> in the UV Editor makes the island a point, and <b>G</b> takes it to its colour.',
+        start: { scene: 'palpick', pal: {} },
+        check: s => paletteReport(s.pal).ok,
+        solve: s => { s.pal = goodPalette(); },
+      },
+      {
+        id: 'p2', title: 'Keep the colours clean',
+        text: 'A tiny image needs its own import settings. Engines treat every texture like a photo: they smooth between pixels and compress in blocks of 4 × 4. In a palette with one pixel per colour, a block mixes sixteen colours, and smoothing brings the neighbour into the edges of each part. Look at the house: the colours are wrong and there are gradients nobody painted.',
+        how: ['Set <b>Compression</b> to <b>None</b>, or give each colour at least 4 px so that no block holds two colours.', 'Set <b>Filter</b> to <b>Point</b>, or make each island a point in the centre of its cell.', 'Keep the texture at 64 px or less: more pixels add nothing to a flat colour.'],
+        why: 'In Unity these are Filter Mode: Point and Compression: None; in Unreal, Filter: Nearest. In the Image Texture node of Blender it is Closest instead of Linear. Mipmaps do the same damage from far away: turn them off or keep the islands small.',
+        tool: 'plan', start: { scene: 'palclean', pal: goodPalette(), cell: 1, filter: 'linear', compress: true, fillCell: true },
+        check: s => bleedReport({ cell: s.cell, filter: s.filter, compress: s.compress, fill: s.fillCell }).ok,
+        solve: s => { s.filter = 'point'; s.compress = false; },
+      },
+    ],
+  },
+  {
+    id: 'gradients', name: 'Gradients', sub: 'Painted light · one texture per mood · more maps',
+    steps: [
+      {
+        id: 'g1', title: 'Stretch the island over the gradient',
+        text: 'Change the steps of each column into a smooth gradient and the same texture also paints light. Now the island is not a point: you stretch it along the column. The top of the part takes the light colour, the base takes the dark one, and the model looks as if light came from the sky and shadow gathered near the ground. Three islands are wrong: the leaves are upside down, the walls use only a bit of their gradient and the roof is on the wrong colour.',
+        how: ['Click an island to select it. Drag it to move it to another column.', 'Drag its orange handles to stretch it: the longer it is, the more contrast.', 'Press <b>F</b> to turn it upside down. Check the result in <b>Unlit</b>: that light is all texture.'],
+        why: 'A bevel can go to the light end of the column to draw a bright edge without a normal map. This only needs vertices where the colour changes, so detail is paid in geometry and not in pixels.',
+        start: { scene: 'gradplace', grads: startGradients() },
+        check: s => gradReport(s.grads).ok,
+        solve: s => { s.grads = goodGradients(); },
+      },
+      {
+        id: 'g2', title: 'One texture, a whole level',
+        text: 'Here is the reward. Thirteen assets and the ground share one image of 64 × 64 px. Change the image and the whole level changes: another season, another hour, another team, without touching a model or a UV. The only condition is that every image keeps the same order of columns: leaves are always the fifth.',
+        how: ['Try at least three textures: Day, Autumn, Winter, Night.', 'Click the column of the leaves or the roof and change its <b>Light</b> and <b>Dark</b> colours.', 'Compare the cost with a unique texture for each asset.'],
+        why: 'Agree on the columns before the first model: moving a column later breaks every asset that uses it. Leave one or two columns free for what you have not thought of yet.',
+        tool: 'plan', start: { scene: 'gradtheme', grads: goodGradients(), theme: 'day', seen: { day: 1 } },
+        check: s => themeReport(s).ok,
+        solve: s => { s.seen = { day: 1, autumn: 1, winter: 1 }; s.theme = 'autumn'; s.edits = { autumn: { [colOf('leaf')]: ['#ff9ac8', '#7a2a6b'] } }; },
+      },
+      {
+        id: 'g3', title: 'Metal, water and light with the same UVs',
+        text: 'The UVs that choose the colour can choose the rest of the material too. Add small images with the same columns: one says what is metal, another how rough each family is, another what glows. Right now everything is dull plastic. Give the metal its shine, make the water smooth and light the windows.',
+        how: ['Click the <b>Metal</b> column: turn on <b>Metallic</b> and lower <b>Roughness</b> to 0.5 or less.', 'Click <b>Water</b>: Roughness of 0.3 or less, without Metallic.', 'Click <b>Light</b>: turn on <b>Emission</b>.'],
+        why: 'Know the limits too: there is no fine detail, so it looks poor up close and suits stylised games best. And because the islands overlap, baked lightmaps need a second UV channel without overlaps.',
+        tool: 'plan', start: { scene: 'gradmaps', grads: goodGradients(), theme: 'night', maps: startMaps() },
+        check: s => mapsReport(s.maps).ok,
+        solve: s => { s.maps = goodMaps(); },
+      },
+    ],
+  },
+  {
+    id: 'choose', name: 'Choose the technique', sub: 'Strip · hotspot · tileable · palette · unique',
+    steps: [
+      {
+        id: 'a4', title: 'Which technique?',
+        text: 'No technique replaces the others: a real scene mixes them all. Look at the shape of each surface and at how close the camera gets. Long and thin: a strip. Many flat rectangles of different sizes: hotspots. Huge and without edges: a tileable texture. Simple shapes that only need colour: a palette or a gradient. One of a kind and seen up close: a unique texture. Choose for the seven parts of this courtyard.',
         how: ['Read each part in the side panel: it lights up in the 3D view when you point at it.', 'Choose the technique for each one.', 'Read the reason under each right answer.'],
         why: 'One sheet can also mix them: this one has rectangles and strips. A hybrid trim sheet goes further and keeps a corner for unique pieces, such as a door handle. And decals add the graffiti and the stains that must not repeat.',
         tool: 'plan', start: { scene: 'hscase', patches: goodAsset() },

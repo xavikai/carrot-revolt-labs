@@ -1,7 +1,7 @@
 // Trim Sheet Lab: paints a hotspot sheet of stone (colour and OpenGL normal map) for any set of rectangles.
 import { SIZE, PALETTES } from './sheet.js?v=1';
 import { pits, noise, sstep, mix, mul, hash } from './paint.js?v=4';
-import { TRIM_KIND, isTrim } from './hotspot.js?v=1';
+import { TRIM_KIND, isTrim } from './hotspot.js?v=2';
 
 const N = SIZE;
 let base = null;

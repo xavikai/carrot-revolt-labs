@@ -103,6 +103,8 @@ import * as H from '../labs/trim-sheet/hotspot.js';
 import { CHAPTERS } from '../labs/trim-sheet/stages.js';
 import dictA from '../labs/trim-sheet/i18n.js';
 import dictB from '../labs/trim-sheet/i18n-hotspot.js';
+import dictC from '../labs/trim-sheet/i18n-palette.js';
+import * as P from '../labs/trim-sheet/palette.js';
 const area = l => l.reduce((a, p) => a + p.w * p.h, 0);
 test('the hotspot sheet covers every pixel once, before and after cutting', () => {
   for (const l of [H.SHEET, [...H.UNCUT, ...H.TRIMS]]) {
@@ -149,7 +151,19 @@ test('random picks: Mirror X keeps the rain down, Mirror Y and rotation do not',
   assert.ok(good > 30, 'most shuffles are valid');
 });
 test('every stage text has a Catalan and a Spanish version', () => {
-  const D = { ...dictA, ...dictB }, miss = [];
-  for (const k of [...CHAPTERS.map(c => c.name), ...STAGES.flatMap(s => [s.name, s.sub, ...s.steps.flatMap(p => [p.title, p.text, p.why, ...p.how])]), ...H.CASES.flatMap(c => [c.q, c.why]), ...H.MATCH_Q.map(q => q.q)]) if (!D[k]?.ca || !D[k]?.es) miss.push(k.slice(0, 60));
+  const D = { ...dictA, ...dictB, ...dictC }, miss = [];
+  for (const k of [...CHAPTERS.map(c => c.name), ...STAGES.flatMap(s => [s.name, s.sub, ...s.steps.flatMap(p => [p.title, p.text, p.why, ...p.how])]), ...H.CASES.flatMap(c => [c.q, c.why]), ...H.MATCH_Q.map(q => q.q), ...Object.values(H.ANSWERS), ...P.FAMILIES, ...Object.values(P.KIND_NAME), ...Object.values(P.THEMES).map(q => q.name)]) if (!D[k]?.ca || !D[k]?.es) miss.push(k.slice(0, 60));
   assert.deepEqual(miss, []);
+});
+test('palette and gradient UVs stay inside their column', () => {
+  for (const [k, g] of Object.entries(P.goodGradients())) for (const x of [0, 1]) for (const y of [0, 1]) { const [u, v] = P.gradUV(g, x, y), c = P.colOf(k); assert.ok(u > c / P.COLS && u < (c + 1) / P.COLS && v > 0 && v < 1); }
+  const [u, v] = P.cellUV([3, 2], 1, 1, 1); assert.ok(Math.abs(u - 4 / 8) < 1e-9 && Math.abs(v - (1 - 2 / 8)) < 1e-9);
+});
+test('every theme has one ramp per column and the level only uses known families', () => {
+  for (const th of Object.values(P.THEMES)) { assert.equal(th.ramps.length, P.COLS); for (const [a, b] of th.ramps) { const l = h => P.rgb(h).reduce((s, q) => s + q, 0); assert.ok(l(a) > l(b), 'light first'); } }
+  assert.ok(P.LEVEL.every(p => P.colOf(p.kind) != null && p.polys.every(q => q.length >= 3))); assert.equal(P.ASSETS.length, 13);
+});
+test('clean palettes: point filter or point islands, no compression or 4 px cells, 64 px at most', () => {
+  const ok = o => P.bleedReport({ cell: 1, filter: 'point', compress: false, fill: true, ...o }).ok;
+  assert.ok(ok({})); assert.ok(ok({ filter: 'linear', fill: false })); assert.ok(ok({ cell: 4, compress: true })); assert.ok(!ok({ compress: true })); assert.ok(!ok({ filter: 'linear' })); assert.ok(!ok({ cell: 32 }));
 });

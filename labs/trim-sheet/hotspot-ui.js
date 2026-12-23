@@ -1,9 +1,9 @@
-// Trim Sheet Lab: the editors of the hotspot steps and of the offset test (left editor, 3D view and side panel).
+// Game Texturing Techniques: the editors of the hotspot steps and of the offset test (left editor, 3D view and side panel).
 // `A` is what app.js shares: { THREE, S, ctx, uvc, uvHost, V, toScr, world, grid, disposables, texture, commit, renderProps, redraw, build, msg, statRow, colorSheet, hoverMat, overlayMat, stepId }.
 import { SIZE, DENSITY } from './sheet.js?v=1';
-import { SEAM_CELLS } from './stages.js?v=4';
-import { paintHotspots, paintFill } from './hotpaint.js?v=1';
-import * as H from './hotspot.js?v=1';
+import { SEAM_CELLS } from './stages.js?v=5';
+import { paintHotspots, paintFill } from './hotpaint.js?v=2';
+import * as H from './hotspot.js?v=2';
 import { t, tr } from '../../i18n.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -117,6 +117,8 @@ export function createHotspotUI(A) {
     place(new THREE.Mesh(new THREE.SphereGeometry(0.115, 24, 18), marble), 0, 1.13, 0).scale.set(0.9, 1.15, 1);
     for (const k of [-1, 1]) { const arm = place(new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.36, 6, 12), marble), 0.19 * k, 0.68, 0.07); arm.rotation.set(-0.6, 0, 0.25 * k); }
     place(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.5, 10), marble), 0.27, 0.75, 0.2);
+    const spot = [[-3.05, -0.9, 1.75, 0.2], [-2.6, -2.1, -1.95, 0.55], [-1.95, -0.35, 0.02, -0.02], [-2.3, -0.1, 0.24, 0.12]];
+    A.paletteProps().forEach((m, i) => { m.position.set(spot[i][0] - spot[i][2], 0, spot[i][1] - spot[i][3]); add('village', m); });
     ui.groups = groups; ui.halo = []; highlightCase();
   }
   function highlightCase() {
@@ -211,9 +213,9 @@ export function createHotspotUI(A) {
   }
   function wrap(text, x, y, max, lh) { let l = ''; for (const w of text.split(' ')) { if (ctx.measureText(l + w).width > max && l) { ctx.fillText(l.trim(), x, y); y += lh; l = ''; } l += w + ' '; } ctx.fillText(l.trim(), x, y); }
   function drawTechniques(w, h) {
-    const q = [['trim', A.colorSheet(), 'Repeats in one direction. Shared by many props.'], ['hotspot', sheet().color, 'One rectangle per face. The tool chooses it.'], ['tile', fillSet().color, 'Repeats in both directions. No edges of its own.'], ['unique', uniqueAtlas(), 'Each pixel is used once. One object, up close.']];
-    const cw = (w - 36) / 2, ch = (h - 40) / 2, sz = Math.min(cw, ch - 58);
-    q.forEach(([k, img, text], i) => { const x = 12 + (i % 2) * (cw + 12) + (cw - sz) / 2, y = 10 + Math.floor(i / 2) * (ch + 6); ctx.drawImage(img, x, y, sz, sz); ctx.strokeStyle = '#777'; ctx.strokeRect(x + 0.5, y + 0.5, sz, sz); ctx.textBaseline = 'middle'; ctx.font = '700 13px Inter, Segoe UI, sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(t(H.ANSWERS[k]), x, y + sz + 14); ctx.font = '11.5px Inter, Segoe UI, sans-serif'; ctx.fillStyle = '#bbb'; wrap(t(text), x, y + sz + 31, sz, 14); });
+    const q = [['trim', A.colorSheet(), 'Repeats in one direction. Shared by many props.'], ['hotspot', sheet().color, 'One rectangle per face. The tool chooses it.'], ['tile', fillSet().color, 'Repeats in both directions. No edges of its own.'], ['palette', A.paletteSample(), 'One tiny image of colours. Each part takes one.'], ['unique', uniqueAtlas(), 'Each pixel is used once. One object, up close.']];
+    const cols = w > 520 ? 3 : 2, rows = Math.ceil(5 / cols), cw = (w - 12 * (cols + 1)) / cols, ch = (h - 16) / rows, sz = Math.min(cw, ch - 76);
+    q.forEach(([k, img, text], i) => { const x = 12 + (i % cols) * (cw + 12) + (cw - sz) / 2, y = 10 + Math.floor(i / cols) * ch; ctx.imageSmoothingEnabled = true; ctx.drawImage(img, x, y, sz, sz); ctx.strokeStyle = '#777'; ctx.strokeRect(x + 0.5, y + 0.5, sz, sz); ctx.textBaseline = 'middle'; ctx.font = '700 13px Inter, Segoe UI, sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(t(H.ANSWERS[k]), x, y + sz + 14); ctx.font = '11.5px Inter, Segoe UI, sans-serif'; ctx.fillStyle = '#bbb'; wrap(t(text), x, y + sz + 31, Math.max(sz, cw - (cw - sz) / 2), 14); });
   }
   // Two faces that meet at an outer corner, their bevels and the normals the light sees at the shared edge.
   function drawBevel(w, h) {
@@ -399,6 +401,6 @@ export function createHotspotUI(A) {
   function changed() { for (const i of [...ui.sel]) if (!st().patches[i]) ui.sel.delete(i); }
   const KEYS = { offset: [['LMB', 'Paint']], hsmatch: [['LMB', 'Choose a rectangle']], hscut: [['LMB', 'Select'], ['V', 'Side by side'], ['H', 'One above the other']], hsbevel: [], hsdraw: [['LMB', 'Drag: new patch'], ['[ ]', 'Grid'], ['Del', 'Delete']], hsflags: [['LMB', 'Select'], ['Shift', 'Add'], ['A', 'All']], hsgate: [['A', 'All'], ['Shift F', 'Individual faces'], ['Shift H', 'One surface']], hsbig: [], hsvary: [], hscase: [] };
   const keys = () => [...KEYS[st().scene], ['MMB', 'Orbit'], ['Ctrl Z', 'Undo']].map(([k, n]) => `<span>${k.split(k === '[ ]' ? ' ' : /(?<=Shift|Ctrl) /).map(x => `<kbd>${x}</kbd>`).join('')}${esc(t(n))}</span>`).join('');
-  const NAMES = { offset: 'Photoshop', hsmatch: 'Hotspot sheet', hscut: 'Hotspot sheet', hsbevel: 'Hotspot sheet', hsdraw: 'Hotspot Editor', hsflags: 'Hotspot Editor', hsgate: 'Hotspot sheet', hsbig: 'Hotspot sheet', hsvary: 'Hotspot sheet', hscase: 'Four techniques' };
+  const NAMES = { offset: 'Photoshop', hsmatch: 'Hotspot sheet', hscut: 'Hotspot sheet', hsbevel: 'Hotspot sheet', hsdraw: 'Hotspot Editor', hsflags: 'Hotspot Editor', hsgate: 'Hotspot sheet', hsbig: 'Hotspot sheet', hsvary: 'Hotspot sheet', hscase: 'Five techniques' };
   return { keys, name: () => NAMES[st().scene], owns, build, draw, panel: side, action, slide, down, move, up, leave, pick, key, enter, changed, hoverCase: id => { if (is('hscase') && id !== ui.caseHover) { ui.caseHover = id; highlightCase(); } }, ui };
 }
