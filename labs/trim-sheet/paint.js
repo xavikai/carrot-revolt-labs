@@ -2,17 +2,27 @@
 // Every strip repeats every 1024 px in x, so it tiles in U.
 import { SIZE, stripsOf, PALETTES } from './sheet.js?v=1';
 
-function hash(x, y, s) { let h = (x * 374761393 + y * 668265263 + s * 982451653) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+export function hash(x, y, s) { let h = (x * 374761393 + y * 668265263 + s * 982451653) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 // Value noise, periodic in x over 1024 px. `cell` must divide 1024.
-function noise(x, y, cell, seed = 1) {
+export function noise(x, y, cell, seed = 1) {
   const n = SIZE / cell, fx = x / cell, fy = y / cell, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
   const at = (a, b) => hash(((a % n) + n) % n, b, seed);
   const s = t => t * t * (3 - 2 * t), a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1);
   return a + (b - a) * s(u) + (c - a) * s(v) + (a - b - c + d) * s(u) * s(v);
 }
-const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+// Small round pits: at most one per cell, in about a third of the cells. Periodic in x.
+export function pits(x, y, cell, seed, rate = 0.3) {
+  const n = SIZE / cell, ci = Math.floor(x / cell), cj = Math.floor(y / cell); let v = 0;
+  for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+    const k = ((i % n) + n) % n; if (hash(k, j, seed) > rate) continue;
+    const r = cell * (0.08 + 0.2 * hash(k, j, seed + 1)), dx = x - (i + 0.2 + 0.6 * hash(k, j, seed + 2)) * cell, dy = (y - (j + 0.2 + 0.6 * hash(k, j, seed + 3)) * cell) * (1 + hash(k, j, seed + 4));
+    v = Math.max(v, 1 - sstep(r * 0.5, r, Math.hypot(dx, dy)));
+  }
+  return v;
+}
+export const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const wrapDist = (x, e) => { const d = Math.abs(((x - e) % SIZE + SIZE) % SIZE); return Math.min(d, SIZE - d); };
 
 // Each painter returns [height 0–1, r, g, b] for a pixel at x and local row y of a strip H px tall.
@@ -23,8 +33,10 @@ const PAINT = {
     const dj = Math.min(wrapDist(x, jx), wrapDist(x, jx + 512)), edge = Math.min(yb, bh - 1 - yb, dj);
     if (edge < 1.5) return [0.05, ...mul(p.wood2, 0.35)];
     const g = woodGrain(x, y + b * 40, 3 + b), n = noise(x, y, 64, 9 + b);
-    const h = 0.55 + 0.3 * sstep(0, 6, edge) + 0.04 * g;
-    return [h, ...mul(mix(p.wood, p.wood2, 0.25 + 0.45 * g * (0.6 + 0.4 * n)), 0.85 + 0.25 * noise(x, y, 256, 20 + b))];
+    const fibre = noise(x * 0.5, y * 4, 8, 60 + b), h = 0.55 + 0.3 * sstep(0, 6, edge) + 0.04 * g + 0.03 * fibre;
+    const nail = Math.hypot(Math.min(wrapDist(x, jx + 12), wrapDist(x, jx - 12), wrapDist(x, jx + 524), wrapDist(x, jx + 500)), Math.min(Math.abs(yb - bh * 0.25), Math.abs(yb - bh * 0.75)));
+    if (nail < 4) return [0.9 - 0.02 * nail * nail, ...mul(p.iron, 1.15 - 0.12 * nail)];
+    return [h, ...mul(mix(p.wood, p.wood2, 0.2 + 0.4 * g * (0.6 + 0.4 * n) + 0.25 * fibre), (0.85 + 0.25 * noise(x, y, 256, 20 + b)) * (0.88 + 0.12 * sstep(1, 9, edge)))];
   },
   beam(x, y, H, p) {
     const e = Math.min(y, H - 1 - y), g = woodGrain(x * 0.8, y * 1.3, 31);
@@ -38,10 +50,13 @@ const PAINT = {
     let k = 0; for (let i = 0; i < 4; i++) if (x >= starts[i]) k = i;
     const dx = Math.min(x - starts[k], starts[k] + widths[k] - 1 - x), dm = Math.min(dx, y - 1, H - 2 - y);
     if (dm < 3) return [0.12, ...mul(mix(p.stone, [200, 196, 186], 0.5), 0.7 + 0.2 * noise(x, y, 8, 5))];
-    const chip = noise(x, y, 16, 11 + k) * 0.6 + noise(x, y, 4, 12) * 0.4;
-    const h = 0.55 + 0.3 * sstep(3, 16, dm) + 0.15 * chip;
-    const tone = 0.82 + 0.3 * hash(k, 7, 3) + 0.12 * (noise(x, y, 64, 13 + k) - 0.5);
-    return [h, ...mul(mix(p.stone, p.stone2, 0.5 * noise(x, y, 32, 14)), tone * (0.75 + 0.25 * h))];
+    // Dressed stone: coarse waves, grain, small pits and worn arrises.
+    const grain = noise(x, y, 4, 12) * 0.5 + noise(x, y, 2, 15) * 0.5, chip = noise(x, y, 32, 11 + k) * 0.5 + noise(x, y, 8, 16) * 0.5;
+    const pit = pits(x, y, 32, 17, 0.35);
+    const dw = dm + (noise(x, y, 16, 19) - 0.5) * 9, h = 0.52 + 0.3 * sstep(2, 15, dw) + 0.1 * chip + 0.05 * grain - 0.2 * pit;
+    const tone = 0.8 + 0.3 * hash(k, 7, 3) + 0.14 * (noise(x, y, 64, 13 + k) - 0.5) + 0.14 * (grain - 0.5);
+    const worn = sstep(3, 8, dw) * (1 - sstep(8, 15, dw));
+    return [h, ...mul(mix(p.stone, p.stone2, 0.65 * noise(x, y, 128, 14) + 0.2 * chip), tone * (0.78 + 0.25 * h) * (1 + 0.14 * worn) * (1 - 0.35 * pit))];
   },
   molding(x, y, H, p) {
     const t = (y + 0.5) / H;

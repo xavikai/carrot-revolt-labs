@@ -99,3 +99,57 @@ test('Painter: distance, ID source, masks and wear', () => {
   assert.ok(layerReport(L).ok); assert.ok(!layerReport([...L, { mat: 'stone', mask: null }]).ok, 'an unmasked layer on top covers everything');
   assert.ok(!wearReport(L).ok); assert.ok(wearReport(L.map(l => ({ ...l, edge: true, dirt: true }))).ok);
 });
+import * as H from '../labs/trim-sheet/hotspot.js';
+import { CHAPTERS } from '../labs/trim-sheet/stages.js';
+import dictA from '../labs/trim-sheet/i18n.js';
+import dictB from '../labs/trim-sheet/i18n-hotspot.js';
+const area = l => l.reduce((a, p) => a + p.w * p.h, 0);
+test('the hotspot sheet covers every pixel once, before and after cutting', () => {
+  for (const l of [H.SHEET, [...H.UNCUT, ...H.TRIMS]]) {
+    assert.equal(area(l), SIZE * SIZE);
+    l.forEach((a, i) => l.slice(i + 1).forEach(b => assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)));
+  }
+});
+test('halving the big pieces reaches a sheet that fits the whole kit', () => {
+  let l = [...H.UNCUT, ...H.TRIMS];
+  const at = (x, y) => l.findIndex(p => p.x === x && p.y === y), cut = (x, y, d) => { l = H.cut(l, at(x, y), d); assert.ok(l); };
+  assert.ok(H.kitScores(l).some(s => s > H.GOOD));
+  cut(512, 0, 'v'); cut(768, 0, 'v'); cut(896, 0, 'h'); cut(0, 512, 'v'); cut(512, 512, 'v'); cut(0, 768, 'v'); cut(512, 768, 'v'); cut(768, 768, 'v');
+  assert.ok(H.kitScores(l).every(s => s === 1)); assert.equal(l.length, H.SHEET.length);
+  assert.equal(H.cut([H.patch(0, 0, 64, 64)], 0, 'v'), null, 'too small to cut');
+});
+test('the rule: closest size wins, trims are judged only across, rotation only when allowed', () => {
+  const A = H.goodAsset();
+  assert.deepEqual([0, 1, 2, 3].map(n => A.findIndex((_, i) => H.matchOk(n, i))), [5, 2, 12, 6]);
+  const post = { n: 0, w: 0.125, h: 1.7 };
+  assert.ok(H.choose(post, A).rot && H.isTrim(A[H.choose(post, A).i]));
+  assert.ok(!H.choose(post, A.map(p => ({ ...p, rotate: false }))).rot);
+  assert.ok(H.choose({ n: 0, w: 4, h: 2 }, A, { fill: true }).fill); assert.equal(H.choose({ n: 0, w: 4, h: 2 }, A).s, 4);
+});
+test('hotspot UVs stay inside their patch and keep the texel density on exact fits', () => {
+  const A = H.goodAsset();
+  for (const f of H.GATE) {
+    const c = H.choose(f, A), p = A[c.i], uv = H.faceUV(f, c, A, [[0, 0], [f.w, 0], [f.w, f.h], [0, f.h]]);
+    for (const [u, v] of uv) { assert.ok(v >= 1 - (p.y + p.h) / SIZE - 1e-9 && v <= 1 - p.y / SIZE + 1e-9); if (!p.tile) assert.ok(u >= p.x / SIZE - 1e-9 && u <= (p.x + p.w) / SIZE + 1e-9); }
+    if (c.s === 1) for (const d of H.densities(f, c, A)) assert.equal(d, DENSITY);
+    assert.ok(c.s <= H.GOOD, f.id);
+  }
+});
+test('patches: crossing a groove is wrong, an extra patch over whole blocks is fine', () => {
+  assert.ok(H.assetReport(H.copyPatches(H.SHEET)).ok);
+  assert.ok(H.assetReport([...H.SHEET, H.patch(768, 768, 256, 128)]).ok);
+  assert.deepEqual(H.assetReport([...H.SHEET, H.patch(576, 0, 256, 512)]).bad, [H.SHEET.length]);
+  assert.equal(H.assetReport(H.SHEET.slice(1)).missing, 1);
+});
+test('45 degree bevels close the edge', () => { assert.equal(H.edgeGap(45), 0); assert.ok(H.bevelReport(45, 12).ok); assert.ok(!H.bevelReport(30, 12).ok); assert.ok(!H.bevelReport(45, 36).ok); });
+test('random picks: Mirror X keeps the rain down, Mirror Y and rotation do not', () => {
+  const st = (o) => ({ patches: H.goodAsset().map(p => H.isTrim(p) ? p : { ...p, ...o }), random: true, seed: 3 });
+  assert.ok(H.repeatReport(st({ mirrorX: true })).ok); assert.ok(H.repeatReport(st({ mirrorY: true })).down > 0); assert.ok(H.repeatReport(st({ rotate: true })).down > 0);
+  let good = 0; for (let seed = 1; seed <= 40; seed++) if (H.repeatReport({ ...st({ mirrorX: true }), seed }).ok) good++;
+  assert.ok(good > 30, 'most shuffles are valid');
+});
+test('every stage text has a Catalan and a Spanish version', () => {
+  const D = { ...dictA, ...dictB }, miss = [];
+  for (const k of [...CHAPTERS.map(c => c.name), ...STAGES.flatMap(s => [s.name, s.sub, ...s.steps.flatMap(p => [p.title, p.text, p.why, ...p.how])]), ...H.CASES.flatMap(c => [c.q, c.why]), ...H.MATCH_Q.map(q => q.q)]) if (!D[k]?.ca || !D[k]?.es) miss.push(k.slice(0, 60));
+  assert.deepEqual(miss, []);
+});

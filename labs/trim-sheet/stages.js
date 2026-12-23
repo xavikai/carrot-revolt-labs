@@ -3,6 +3,7 @@ import { TYPES, TYPE_IDS, DEFAULT_LAYOUT, DEFAULT_PAD, DEFAULT_STRIPS, stripsOf,
 import { scene, solvedUV, scatter, arc } from './props.js?v=2';
 import { report, islandFaces, bbox, place } from './uv.js?v=2';
 import { PLATFORMS, platformTD, rightSheet, PROJECTS } from './plan.js?v=1';
+import { copyPatches, UNCUT, SHEET, PANELS, TRIMS, goodAsset, cut, kitScores, GOOD, MATCH_Q, bevelReport, assetReport, flagReport, gateReport, wallReport, repeatReport, GATE, CASES, isTrim } from './hotspot.js?v=1';
 import { PLANE_M, MAX_H, defaultBake, defaultPainterBake, normalReport, idReport, painterReport, layerReport, wearReport, rightMaterials } from './bake.js?v=1';
 export const MESH_SCENES = new Set(['wall', 'column', 'chest', 'beam', 'all']);
 
@@ -21,6 +22,8 @@ export function defaultState() {
     platform: 'mobile', d: null, td: 128, picks: { mobile: 1024, pc3: 1024, pc1: 1024 }, planeM: 1, overhang: false,
     bake: defaultBake(), mats: rightMaterials(), engine: 'unreal', view: 'low', baked: { normal: null, id: null }, image: 'normal',
     pb: defaultPainterBake(), pbaked: null, layers: [], exportPreset: 'unity',
+    // Offset test and hotspots.
+    offset: 0, healed: '', patches: [], bevelDeg: 20, bevelPx: 12, grid: 32, gate: {}, cols: 1, rows: 1, fitted: false, fill: false, random: false, seed: 1, answers: {},
   };
 }
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -51,6 +54,8 @@ export const QUIZ = [
   { q: 'Click the strip used by the chamfered edges of the beam on the floor.', a: 'bevelWood' },
 ];
 // ─── Stages ──────────────────────────────────────────────────────────────────
+export const SEAM_CELLS = 32;
+export const CHAPTERS = [{ from: 0, name: 'Build the sheet' }, { from: 6, name: 'Use the strips' }, { from: 9, name: 'Hotspots' }];
 export const STAGES = [
   {
     id: 'read', name: 'Read a trim sheet', sub: 'Strips · U repeat · quiz',
@@ -187,7 +192,7 @@ export const STAGES = [
     ],
   },
   {
-    id: 'painter', name: 'Texture in Painter', sub: 'Mesh maps · ID masks · wear · export',
+    id: 'painter', name: 'Texture in Painter', sub: 'Mesh maps · ID masks · wear · offset test',
     steps: [
       {
         id: 's1', title: 'Bake the mesh maps',
@@ -218,6 +223,15 @@ export const STAGES = [
         start: { scene: 'painter', image: 'color', pbaked: { high: true, maps: { normal: true, wsn: true, id: true, ao: true, curvature: true, position: true, thickness: true }, idSource: 'material', frontal: 0.02, size: 1024 }, layers: [{ mat: 'wood', mask: 'wood' }, { mat: 'stone', mask: 'stone' }, { mat: 'iron', mask: 'iron' }], exportPreset: 'unity' },
         check: s => wearReport(s.layers).ok && !!s.flags.exported && s.flags.exported === 'unreal',
         solve: s => { s.layers.forEach(l => { l.edge = l.mat !== 'iron'; l.dirt = true; }); s.exportPreset = 'unreal'; s.flags.exported = 'unreal'; },
+      },
+      {
+        id: 's4', title: 'The offset test',
+        text: 'Before you call the sheet finished, check the tile. The left and right edges of the image meet every 2 m on the props, but in the editor you never see that joint: it is at the border. Slide the image half its width and the border moves to the centre. This sheet has a seam there: the wear and the dirt painted near one edge do not continue on the other. Paint over it with a soft brush until the joint disappears.',
+        how: ['In the side panel, move <b>Filter › Other › Offset › Horizontal</b> to half the width of the sheet: <b>512 px</b> of 1024. Leave Vertical at 0: the strips only repeat in U.', 'Paint over the line in the centre, from top to bottom, on every strip.', 'Look at the 3D view: the line that appeared every 2 m is gone.'],
+        why: 'Check the normal map in the same way: a seam there is a line of wrong light. When you sculpt the strips in ZBrush, WrapMode (Brush › Curve) prevents most of these seams, because each stroke that leaves one side comes back on the other.',
+        tool: 'photoshop', start: { scene: 'offset' },
+        check: s => Math.abs(s.offset - 512) <= 64 && [...s.healed].filter(c => c === '1').length >= SEAM_CELLS - 1,
+        solve: s => { s.offset = 512; s.healed = '1'.repeat(SEAM_CELLS); },
       },
     ],
   },
@@ -324,6 +338,102 @@ export const STAGES = [
         start: { scene: 'all', palette: 'oak' },
         check: s => s.palette !== 'oak',
         solve: s => { s.palette = 'dark'; },
+      },
+    ],
+  },
+  {
+    id: 'hsheet', name: 'Plan a hotspot sheet', sub: 'Rectangles · cuts · 45° bevels',
+    steps: [
+      {
+        id: 'o1', title: 'You are the algorithm',
+        text: 'A strip is open at both ends: it runs along a beam forever, but a square block of stone needs worn edges on all four sides. A hotspot sheet is a trim sheet for that job: besides a few strips, it holds closed rectangles of many sizes, each with its own bevel all around. Each rectangle is a hotspot. The tool measures every face of the model and gives it the rectangle closest in size, so nobody moves UV islands by hand. Before the tool does it for you, do it yourself: four faces, four rectangles.',
+        how: ['Read the size of the highlighted face in the side panel.', 'Click a rectangle of the sheet in the left editor: the face shows it at once. A wrong one looks stretched.', 'Answer the four questions. The last two have a catch.'],
+        why: 'Valve made the technique popular with the Source 2 version of Hammer, and there are tools for Blender, Unreal, Unity, 3ds Max and Maya. They all answer the same question you are answering now.',
+        tool: 'plan', start: { scene: 'hsmatch', patches: SHEET, flags: { match: 0 } },
+        check: s => (s.flags.match | 0) >= MATCH_Q.length,
+        solve: s => { s.flags.match = MATCH_Q.length; },
+      },
+      {
+        id: 'o2', title: 'Cut the sheet in halves',
+        text: 'There is no perfect layout: it depends on the sizes of your models. A good start is to halve. Take a big piece, cut it in two, keep one half and cut the other one again: 512, 256, 128… Every size is then half of another one, wide, tall and square, and nothing is wasted. The board in the 3D view shows the nine face sizes of the castle kit, each with its best rectangle of your sheet. Cut until all of them fit, but do not cut everything: the 1 × 1 m face still needs a big piece.',
+        how: ['Click a piece of the sheet to select it.', 'Cut it in half with the buttons in the side panel, or with <b>V</b> (side by side) and <b>H</b> (one above the other).', 'Watch the list of sizes: green fits (up to ×1.25), red is stretched. <b>Ctrl Z</b> undoes a cut.'],
+        why: 'Big surfaces need few big rectangles; detailed models need many small ones. The real sizes come from the texel density of stage 2: 256 px are 0.5 m at 512 px/m. If two sheets share the same layout, you can swap stone for metal without touching a UV.',
+        tool: 'plan', start: { scene: 'hscut', patches: [...UNCUT, ...TRIMS] },
+        check: s => kitScores(s.patches).every(k => k <= GOOD),
+        solve: s => { s.patches = copyPatches(SHEET); },
+      },
+      {
+        id: 'o3', title: 'Bevels at 45 degrees',
+        text: 'This block is a cube with six flat, hard-edged faces. Its round edges come only from the normal map: each rectangle has a bevel around it. Where two faces meet at 90°, each one should lean halfway towards the other. At 45° both normals point in the same direction and the light crosses the edge without a break. With any other angle you see a line. The width counts too: it is the same on every rectangle, and on the smallest panel (128 px in this sheet) two wide bevels leave almost no flat stone in the middle.',
+        how: ['Move <b>Angle</b> until the two normals of the diagram point the same way.', 'Choose a <b>Width</b> of at least 8 px, but no more than a fifth of the smallest panel (25 px).', 'Turn the block in the 3D view and look at the edges.'],
+        why: 'To make it in Blender: cut a plane into the rectangles, inset each one and raise it so its sides slope at 45°, add a Bevel modifier to soften the ridges and bake the normal map, as in stages 4 and 5. Keep the model that uses the sheet hard-edged: smooth normals would add a second rounding.',
+        start: { scene: 'hsbevel', patches: SHEET, bevelDeg: 20, bevelPx: 36 },
+        check: s => bevelReport(s.bevelDeg, s.bevelPx).ok,
+        solve: s => { s.bevelDeg = 45; s.bevelPx = 12; },
+      },
+    ],
+  },
+  {
+    id: 'hasset', name: 'Create the hotspots', sub: 'Draw patches · tiling · rotation · inset',
+    steps: [
+      {
+        id: 'c1', title: 'Draw the patches',
+        text: 'The texture is only an image: the tool does not know where the rectangles are. You tell it once, in a hotspot asset saved next to the material. In Scythe (Unreal) you right-click the material, choose Create Hotspot and drag a patch over each rectangle; in Anvil (Unity) it is Make Hotspot Material, and Detect Grid finds the grooves for you. Someone left this asset half done: some rectangles have no patch, and one patch is in the wrong place, across a groove. The gatehouse on the right is fitted with the patches you have.',
+        how: ['The red patch crosses a groove: click it and press <b>Delete</b>.', 'Set the <b>Grid</b> with <b>[</b> and <b>]</b> so that patches snap to the grooves, then drag from corner to corner of each rectangle that has no patch.', 'You are done when every rectangle has its patch.'],
+        why: 'Make one asset per layout, not per material: every material painted on the same layout shares it, at any resolution. Patches may overlap: one more patch over two neighbouring blocks gives long walls another good match.',
+        tool: 'hotspot', start: { scene: 'hsdraw', patches: SHEET.filter((_, i) => ![2, 7, 8, 12, 1].includes(i)).concat({ ...PANELS[1], x: 576, w: 256 }), grid: 256 },
+        check: s => assetReport(s.patches).ok,
+        solve: s => { s.patches = copyPatches(SHEET); },
+      },
+      {
+        id: 'c2', title: 'What each patch may do',
+        text: 'Each patch has permissions. Allow Tiling makes it a trim that repeats along any length; it only works if the patch spans the whole sheet. Allow Rotation lets the tool turn it 90°: good for a trim on a vertical edge, bad for these stones, because the rain has left streaks that must run down. Inset shrinks the patch a few pixels so that, from far away, the mipmaps do not bring in the groove or the neighbour. This asset has everything set the wrong way: the cornice is stretched, the post gets a stone instead of a trim and two stones have rain running sideways.',
+        how: ['Press <b>Select trims</b> and turn on <b>Allow Tiling</b> and <b>Allow Rotation</b>.', 'Press <b>Select panels</b> and turn off <b>Allow Rotation</b>.', 'Press <b>Select all</b> and set <b>Inset</b> to 1 or 2 px.'],
+        why: 'Ask of each rectangle: does it have an up? Walls with streaks, planks and panels with text do. Plain metal floors do not, and there rotation gives you free variety.',
+        tool: 'hotspot', start: { scene: 'hsflags', patches: SHEET.map(p => ({ ...p, tile: false, rotate: !isTrim(p), inset: 0 })) },
+        check: s => flagReport(s.patches).ok,
+        solve: s => { s.patches = goodAsset(); },
+      },
+    ],
+  },
+  {
+    id: 'hfit', name: 'Texture with hotspots', sub: 'One key · fill · variety · when to use',
+    steps: [
+      {
+        id: 'a1', title: 'One key, a whole gatehouse',
+        text: 'This gatehouse is a blockout of plain boxes with a generic projection: the blocks of the texture are cut anywhere. Now it is the turn of the tool. Hotspot Individual Faces gives every selected face its own rectangle. Hotspot treats faces that touch in the same plane as one surface. You need both: the lintel over the door is made of two boxes, but it should look like one stone.',
+        how: ['Press <b>A</b> to select every face, then <b>Shift F</b> (Hotspot Individual Faces).', 'Click any face to see how the tool chose: its size against the best rectangles.', 'Select the two front faces of the lintel (<b>Shift</b> click) and press <b>Shift H</b> (Hotspot). Do the same with the two faces below it.'],
+        why: 'Compare it with stage 7, where you placed each island by hand. The planning is the same, but the mapping takes seconds, and if you resize a box you press the key again.',
+        tool: 'hotspot', start: { scene: 'hsgate', patches: goodAsset() },
+        check: s => gateReport({ fit: s.gate }).ok,
+        solve: s => { for (const f of GATE) s.gate[f.n] = f.join ? 'group' : 'single'; },
+      },
+      {
+        id: 'a2', title: 'When nothing fits',
+        text: 'The biggest rectangle is 1 × 1 m, but this wall is a single face of 4 × 2 m. The tool still picks the best one and stretches it four times. There are two ways out. Cut the wall with loop cuts, so that each piece fits a rectangle: best for walls that should look built of blocks. Or give the sheet a Fill, a plain tileable texture for surfaces that are too big or are not rectangles, like the side of the stair, where a rectangle leaves cut edges.',
+        how: ['Press <b>Fit all</b> and look at the stretch of the wall.', 'Add <b>Loop cuts</b> in both directions until the wall fits (×1.25 or less).', 'Turn on <b>Fill</b> for the side of the stair.'],
+        why: 'Anvil uses the Fill when the best rectangle would stretch more than ×2, or when a face covers less than 70% of its bounding box. In other tools you do the same by hand, with a second, tileable material.',
+        tool: 'hotspot', start: { scene: 'hsbig', patches: goodAsset() },
+        check: s => wallReport(s).ok,
+        solve: s => { s.fitted = true; s.cols = 4; s.rows = 2; s.fill = true; },
+      },
+      {
+        id: 'a3', title: 'Break the repetition',
+        text: 'Eighteen equal blocks, one best rectangle: the same stone eighteen times. The sheet has two rectangles of 0.5 × 0.5 m, but Best Fit always takes the first one. Let the tool pick at random among the ones that fit equally well, and let it mirror them. Careful with the direction: the rain streaks must still run down.',
+        how: ['Set <b>Pick</b> to <b>Random</b>: now both rectangles are used.', 'Allow the mirror that keeps the streaks running down: <b>Mirror X</b> or <b>Mirror Y</b>?', 'Press <b>Shuffle</b> until you like it. You need four different looks or more.'],
+        why: 'Two rectangles and one mirror give four stones for no extra memory. That is why it pays to repeat the most used size when you plan the sheet.',
+        tool: 'hotspot', start: { scene: 'hsvary', patches: goodAsset() },
+        check: s => repeatReport(s).ok,
+        solve: s => { s.random = true; s.patches.forEach(p => { p.mirrorX = !isTrim(p); p.mirrorY = false; if (!isTrim(p)) p.rotate = false; }); s.seed = 3; },
+      },
+      {
+        id: 'a4', title: 'Strip, hotspot, tileable or unique?',
+        text: 'Hotspots do not replace trim sheets: they are one more tool, and a real scene mixes them all. Look at the shape of each surface. Long and thin: a strip. Many flat rectangles of different sizes: hotspots. Huge and without edges: a tileable texture. One of a kind and seen up close: a unique texture. Choose for the six parts of this courtyard.',
+        how: ['Read each part in the side panel: it lights up in the 3D view when you point at it.', 'Choose the technique for each one.', 'Read the reason under each right answer.'],
+        why: 'One sheet can also mix them: this one has rectangles and strips. A hybrid trim sheet goes further and keeps a corner for unique pieces, such as a door handle. And decals add the graffiti and the stains that must not repeat.',
+        tool: 'plan', start: { scene: 'hscase', patches: goodAsset() },
+        check: s => CASES.every(c => s.answers[c.id] === c.a),
+        solve: s => { for (const c of CASES) s.answers[c.id] = c.a; },
       },
     ],
   },

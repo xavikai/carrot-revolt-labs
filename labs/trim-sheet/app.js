@@ -3,15 +3,17 @@ import * as THREE from 'three';
 import { OrbitControls } from '../../vendor/OrbitControls.js';
 import { RoomEnvironment } from '../../vendor/RoomEnvironment.js';
 import { SIZE, DENSITY, TYPES, TYPE_IDS, HEIGHTS, PADS, PALETTES, DEFAULT_STRIPS, stripsOf, stripAt, stripOf, cleanMips } from './sheet.js?v=1';
-import { paintSheet, mip, fields, bakeNormal, bakeID, aoCurvature, grayCanvas, composeLayers, flipGreen } from './paint.js?v=3';
+import { paintSheet, mip, fields, bakeNormal, bakeID, aoCurvature, grayCanvas, composeLayers, flipGreen } from './paint.js?v=4';
 import { report, problem, islandFaces, bbox, cloneUV, translate, scale as scaleUV, rotate as rotateUV, followActiveQuads, alignRotation, fitToTrim, density, cornerNormals } from './uv.js?v=2';
 import { propOf, solvedUV } from './props.js?v=2';
-import { STAGES, QUIZ, startState, meshOf, layoutInfo, reports, MESH_SCENES } from './stages.js?v=3';
+import { STAGES, CHAPTERS, QUIZ, startState, meshOf, layoutInfo, reports, MESH_SCENES } from './stages.js?v=4';
 import { PLATFORMS, PLATFORM_IDS, TD_STEPS, screenPxPerM, targetTD, platformTD, sharpness, SHEET_SIZES, sheetNeed, rightSheet, setMB, PROJECTS, SET_METRES, padFor } from './plan.js?v=1';
 import { DEPTH, MAX_H, PLANE_M, MATERIALS, MATERIAL_OF, normalReport, idReport, ENGINES, PAINTER_MAPS, MAP_NAMES, ID_SOURCES, DIAG, painterReport, SMART, layerReport, wearReport, EXPORTS } from './bake.js?v=1';
+import { createHotspotUI, HS_CAMS } from './hotspot-ui.js?v=1';
 import { t, tr, onLangChange, addDictionary } from '../../i18n.js';
-import dictionary from './i18n.js?v=2';
-addDictionary(dictionary);
+import dictionary from './i18n.js?v=3';
+import hotspotDictionary from './i18n-hotspot.js?v=1';
+addDictionary(dictionary); addDictionary(hotspotDictionary);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -57,19 +59,24 @@ const canvas = $('#view'), host = $('#view-host');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene3 = new THREE.Scene(); scene3.background = new THREE.Color(0x3a3a3a);
 { const pm = new THREE.PMREMGenerator(renderer), env = new RoomEnvironment(); scene3.environment = pm.fromScene(env, 0.04).texture; scene3.environmentIntensity = 0.55; env.dispose(); pm.dispose(); }
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.2); sun.position.set(-3, 5, 4); scene3.add(sun);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 0.5, far: 20 });
 const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 100);
 const controls = new OrbitControls(camera, canvas);
 controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: null };
 controls.addEventListener('change', () => { dirty = true; });
 const grid = new THREE.GridHelper(12, 24, 0x555555, 0x474747); scene3.add(grid);
 const world = new THREE.Group(); scene3.add(world);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.38 })); floor.position.y = -0.006; floor.receiveShadow = true; scene3.add(floor);
 let dirty = true, meshObj = null, overlayObj = null, faceOfTri = [];
-const CAMS = { platform: [[0, 1.2, 2.5], [0, 1.2, 0]], sheetsize: [[0, 1.4, 3.8], [0, 1.2, 0]], highpoly: [[2.4, 2.0, 4.8], [0, 1.25, 0]], bake: [[1.4, 1.7, 4.9], [0, 1.25, 0]], painter: [[1.4, 1.7, 4.9], [0, 1.25, 0]], wall: [[1.8, 1.7, 6.2], [0, 0.95, 0]], column: [[1.9, 1.6, 3.4], [0, 0.7, 0]], chest: [[1.6, 1.3, 2.1], [0, 0.25, 0]], beam: [[2.3, 2.0, 3.9], [0, 0.6, 0]], all: [[0.5, 3.5, 9.6], [0, 0.5, -0.1]], board: [[0, 1.4, 3.8], [0, 1.2, 0]] };
-function frame(kind) { const [p, tg] = CAMS[kind] || CAMS.wall; camera.fov = 35; camera.updateProjectionMatrix(); camera.position.set(...p); controls.target.set(...tg); controls.update(); if (kind === 'platform') gameCamera(); dirty = true; }
-const matOf = (map, normalMap) => new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.82, metalness: 0, side: THREE.FrontSide });
+const CAMS = { ...HS_CAMS, platform: [[0, 1.2, 2.5], [0, 1.2, 0]], sheetsize: [[0, 1.4, 3.8], [0, 1.2, 0]], highpoly: [[2.4, 2.0, 4.8], [0, 1.25, 0]], bake: [[1.4, 1.7, 4.9], [0, 1.25, 0]], painter: [[1.4, 1.7, 4.9], [0, 1.25, 0]], wall: [[1.8, 1.7, 6.2], [0, 0.95, 0]], column: [[1.9, 1.6, 3.4], [0, 0.7, 0]], chest: [[1.6, 1.3, 2.1], [0, 0.25, 0]], beam: [[2.3, 2.0, 3.9], [0, 0.6, 0]], all: [[0.5, 3.5, 9.6], [0, 0.5, -0.1]], board: [[0, 1.4, 3.8], [0, 1.2, 0]] };
+// The hotspot scenes are wide: in a narrow view the camera steps back so that nothing is cut off.
+function frame(kind) { let [p, tg] = CAMS[kind] || CAMS.wall; if (HS_CAMS[kind]) { const k = Math.max(1, 0.98 / camera.aspect); p = p.map((v, i) => tg[i] + (v - tg[i]) * k); } camera.fov = 35; camera.updateProjectionMatrix(); camera.position.set(...p); controls.target.set(...tg); controls.update(); if (kind === 'platform') gameCamera(); dirty = true; }
+const matOf = (map, normalMap) => new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.82, metalness: 0, side: THREE.FrontSide, shadowSide: THREE.DoubleSide });
 const overlayMat = new THREE.MeshBasicMaterial({ color: 0xffa629, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
 const hoverMat = new THREE.MeshBasicMaterial({ color: 0x4fc3ff, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
 const EXTRA = { stone: 0xb49c78, wood: 0x6e4a2c };
@@ -78,8 +85,9 @@ let materialCache = [];
 function clearWorld() { for (const o of [...world.children]) { world.remove(o); if (!o.userData.shared) o.geometry?.dispose(); } materialCache.forEach(m => m.dispose()); materialCache = []; }
 const uvFor = (m, f) => S.st.uv[f];
 function build3D() {
-  clearWorld(); overlayObj = null; meshObj = null; faceOfTri = []; scene3.environmentIntensity = 0.55; sun.intensity = 2.2; sun.position.set(-3, 5, 4);
+  clearWorld(); grid.visible = true; overlayObj = null; meshObj = null; faceOfTri = []; scene3.environmentIntensity = 0.55; sun.intensity = 2.2; sun.position.set(-3, 5, 4);
   if (isBoard()) { buildBoard(); dirty = true; return; }
+  if (HS.owns()) { HS.build(); dirty = true; return; }
   if (isSpecial()) { buildSpecial(); dirty = true; return; }
   const m = meshOf(S.st), normals = cornerNormals(m, S.st.shading);
   const pos = [], nor = [], uv = [], groups = [];
@@ -96,7 +104,7 @@ function build3D() {
   const mats = groups.map(gr => materialFor(gr.prop));
   groups.forEach((gr, i) => g.addGroup(gr.start, gr.count, i));
   materialCache.push(...mats);
-  meshObj = new THREE.Mesh(g, mats); world.add(meshObj);
+  meshObj = new THREE.Mesh(g, mats); meshObj.castShadow = meshObj.receiveShadow = true; world.add(meshObj);
   for (const e of m.extras) world.add(extraMesh(e));
   buildOverlay(); dirty = true;
 }
@@ -110,7 +118,7 @@ function extraMesh(e) {
     for (let i = 1; i < p.length - 1; i++) pos.push(...p[0], ...p[i], ...p[i + 1]);
     g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
   }
-  return new THREE.Mesh(g, mat);
+  const o = new THREE.Mesh(g, mat); o.castShadow = o.receiveShadow = true; return o;
 }
 // Selected islands (orange) and, while a strip is hovered, the faces that use it (blue).
 function buildOverlay() {
@@ -162,9 +170,10 @@ const ray = new THREE.Raycaster();
 canvas.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   if (S.modal) { confirmModal(); return; }
-  if (!meshObj) return;
+  if (!meshObj && !HS.owns()) return;
   const r = canvas.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  if (HS.owns()) { HS.pick(ray, e.shiftKey); return; }
   const hit = ray.intersectObject(meshObj)[0];
   const id = hit ? meshOf(S.st).faces[faceOfTri[hit.faceIndex]].island : null;
   pick(id, e.shiftKey);
@@ -183,6 +192,7 @@ const stripsNow = () => isBoard() ? stripsOf(S.st.layout, S.st.pad).strips : DEF
 function drawUV() {
   const w = uvHost.clientWidth, h = uvHost.clientHeight, st = S.st, sheet = currentSheet();
   ctx.fillStyle = '#232323'; ctx.fillRect(0, 0, w, h);
+  if (HS.owns()) { HS.draw(w, h); uvDirty = false; return; }
   if (isSpecial()) { drawSpecial(w, h); uvDirty = false; return; }
   const board = isBoard(), src = board && st.mip > 0 ? mipCanvas(sheet, st.mip) : sheet.color;
   ctx.imageSmoothingEnabled = !(board && st.mip > 0);
@@ -222,6 +232,7 @@ function drawUV() {
   const byArea = Object.entries(m.islands).map(([id, isl]) => { const b = bbox(st.uv, isl.faces); return [id, isl, (b.u1 - b.u0) * (b.v1 - b.v0)]; }).sort((a, b) => b[2] - a[2]);
   for (const pass of [0, 1]) for (const [id, isl] of byArea) {
     const sel = S.sel.has(id); if ((pass === 1) !== sel) continue;
+    if (step().id === 't2' && S.hoverIsland !== id) continue;   // the strips stay readable in the quiz
     ctx.fillStyle = sel ? 'rgba(255,166,41,.28)' : 'rgba(255,255,255,.10)';
     ctx.strokeStyle = sel ? '#ffa629' : 'rgba(235,235,235,.85)';
     for (const f of isl.faces) {
@@ -267,18 +278,20 @@ uvc.addEventListener('pointerdown', e => {
   if (S.modal) { confirmModal(); return; }
   const [u, v] = toUV(x, y);
   if (step().id === 't2') { answerQuiz(v); return; }
+  if (HS.owns()) { uvc.setPointerCapture(e.pointerId); HS.down(e, u, v, x, y); return; }
   if (isSpecial()) return;
   if (isBoard()) { const s = stripAt(v, stripsNow()); if (s) { S.focusRow = s.index; renderProps(); } return; }
   pick(e.shiftKey ? islandAt(u, v) : islandToPick(u, v), e.shiftKey);
 });
 uvc.addEventListener('contextmenu', e => e.preventDefault());
 uvc.addEventListener('auxclick', e => e.preventDefault());
-window.addEventListener('pointerup', () => { pan = null; });
+window.addEventListener('pointerup', () => { pan = null; if (HS.owns()) HS.up(); });
 uvc.addEventListener('pointermove', e => {
   const r = uvc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   pointer = { x, y, inUV: true };
   if (pan) { V.ox = pan.ox + e.clientX - pan.x; V.oy = pan.oy + e.clientY - pan.y; uvDirty = true; return; }
   if (S.modal) return;
+  if (HS.owns()) { $('#uv-tip').hidden = true; HS.move(e, ...toUV(x, y), x, y); return; }
   if (isSpecial()) { $('#uv-tip').hidden = true; return; }
   const [u, v] = toUV(x, y), s = u > -50 && v >= 0 && v <= 1 ? stripAt(v, stripsNow()) : null;
   const hoverIsland = islandAt(u, v);
@@ -287,7 +300,7 @@ uvc.addEventListener('pointermove', e => {
   const tip = $('#uv-tip');
   if (s) { tip.hidden = false; tip.textContent = tr('{a} · {b} px · {c} m at 512 px/m', { a: t(typeName(s.type)), b: s.px, c: +(s.px / DENSITY).toFixed(4) }); } else tip.hidden = true;
 });
-uvc.addEventListener('pointerleave', () => { pointer.inUV = false; if (!S.modal && (S.hoverStrip || S.hoverIsland)) { S.hoverStrip = null; S.hoverIsland = null; S.hoverStripIndex = null; uvDirty = true; buildOverlay(); } $('#uv-tip').hidden = true; });
+uvc.addEventListener('pointerleave', () => { pointer.inUV = false; if (HS.owns()) { HS.leave(); return; } if (!S.modal && (S.hoverStrip || S.hoverIsland)) { S.hoverStrip = null; S.hoverIsland = null; S.hoverStripIndex = null; uvDirty = true; buildOverlay(); } $('#uv-tip').hidden = true; });
 uvc.addEventListener('wheel', e => {
   e.preventDefault(); const r = uvc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, k = e.deltaY > 0 ? 1 / 1.15 : 1.15;
   const sc = Math.max(80, Math.min(6000, V.sc * k)), f = sc / V.sc; V.ox = x - (x - V.ox) * f; V.oy = y - (y - V.oy) * f; V.sc = sc; uvDirty = true;
@@ -397,7 +410,8 @@ function islandRows() {
 function renderIslandPanel() { const el = $('#island-panel-body'); if (el) el.innerHTML = islandRows(); }
 function renderProps() {
   const st = S.st, id = step().id; let h = '';
-  if (isSpecial()) h += specialPanel();
+  if (HS.owns()) h += HS.panel();
+  else if (isSpecial()) h += specialPanel();
   else if (isBoard()) h += designerPanel();
   else {
     if (id === 't2') h += quizPanel();
@@ -789,6 +803,20 @@ function spGestureRange(el) { const sp = el.dataset.sp, st = S.st; if (!spGestur
   if (sp === 'dist') { st.d = +el.value; gameCamera(); } else if (sp === 'ext') st.bake.extrusion = +el.value; else if (sp === 'ray') st.bake.rayDist = +el.value; else if (sp === 'front') st.pb.frontal = +el.value;
   clearTimeout(spGestureRange.t); spGestureRange.t = setTimeout(() => changed(), 120); }
 
+// ─── Hotspot steps and the offset test (hotspot-ui.js) ───────────────────────
+function commit(fn, before = null) { if (before) { S.undo.push(before); if (S.undo.length > 60) S.undo.shift(); S.redo = []; } else pushUndo(); fn(S.st); changed(); }
+const HS = createHotspotUI({
+  THREE, S, ctx, uvHost, V, toScr, world, grid, overlayMat, hoverMat, commit, renderProps, msg, statRow,
+  disposables: { push: (...m) => materialCache.push(...m) }, redraw: () => { dirty = true; }, redrawUV: () => { uvDirty = true; }, build: () => { build3D(); },
+  texture: (c, color) => { const x = new THREE.CanvasTexture(c); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 8; x.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace; return x; },
+  colorSheet: () => colorImg([{ mat: 'wood', mask: 'wood', edge: true, dirt: true }, { mat: 'stone', mask: 'stone', edge: true, dirt: true }, { mat: 'iron', mask: 'iron', dirt: true }]),
+});
+$('#props').addEventListener('click', e => { const b = e.target.closest('button[data-hs]'); if (b) HS.action(b.dataset.hs, b.dataset.v, b); });
+$('#props').addEventListener('change', e => { const el = e.target.closest('select[data-hs], input[type=checkbox][data-hs]'); if (el) HS.action(el.dataset.hs, el.dataset.v, el); });
+$('#props').addEventListener('input', e => { const el = e.target.closest('input[type=range][data-hs]'); if (el) HS.slide(el); });
+$('#props').addEventListener('pointerover', e => HS.hoverCase(e.target.closest('[data-case]')?.dataset.case ?? null));
+$('#props').addEventListener('pointerleave', () => HS.hoverCase(null));
+
 // ─── Headers ─────────────────────────────────────────────────────────────────
 $('#pivot').addEventListener('change', e => { S.pivot = e.target.value; });
 $('#mip').addEventListener('change', e => { S.st.mip = +e.target.value; changed(); });
@@ -798,6 +826,9 @@ function renderHeaders() {
   $('#pivot-field').hidden = !isMesh() || id === 't2' || id === 'p3';
   $('#pivot').value = S.pivot;
   $('#uv-title').textContent = isMesh() ? 'UV Editor' : { platform: 'Pixel loupe', sheetsize: 'Sheet sizes', painter: '2D view' }[st.scene] || 'Image Editor';
+  const name = $('#pane-name'); name.hidden = isMesh() || isBoard(); name.textContent = HS.owns() ? t(HS.name()) : t({ platform: 'Pixel loupe', sheetsize: 'Sheet sizes', painter: '2D view' }[st.scene] || 'Image Editor');
+  $('#keys').hidden = HS.owns(); $('#keys-hs').hidden = !HS.owns(); if (HS.owns()) $('#keys-hs').innerHTML = HS.keys();
+  $('#uv-hint').hidden = HS.owns(); $('#view-hint').hidden = HS.owns();
   const note = $('#mip-note'); note.hidden = !(isBoard() && st.mip > 0); note.textContent = tr('Showing mip {m} ({p} px)', { m: st.mip, p: SIZE >> st.mip });
 }
 
@@ -813,7 +844,8 @@ function loadData() {
   S.st = ok ? { ...fresh, ...saved, flags: { ...saved.flags } } : fresh;
 }
 function renderStageSwitch() {
-  $('#stage-switch').innerHTML = `<span class="control-label">${esc(t('STAGE'))}</span>` + STAGES.map((s, i) => `<button type="button" class="model-button${i === S.stageIndex ? ' active' : ''}" data-stage="${i}" aria-pressed="${i === S.stageIndex}"><b>${i + 1}</b>${esc(t(s.name))}<small>${esc(t(s.sub))}</small></button>`).join('');
+  const one = (s, i) => { const ok = s.steps.every(p => S.done[`${s.id}-${p.id}`]); return `<button type="button" class="model-button${i === S.stageIndex ? ' active' : ''}" data-stage="${i}" aria-pressed="${i === S.stageIndex}"><b>${i + 1}</b>${esc(t(s.name))}${ok ? '<i class="st-ok" aria-hidden="true">✓</i>' : ''}<small>${esc(t(s.sub))}</small></button>`; };
+  $('#stage-switch').innerHTML = CHAPTERS.map((c, k) => { const to = CHAPTERS[k + 1]?.from ?? STAGES.length; return `<div class="chapter"><span class="control-label">${esc(t(c.name))}</span><div class="chapter-row">${STAGES.map(one).slice(c.from, to).join('')}</div></div>`; }).join('');
 }
 $('#stage-switch').addEventListener('click', e => { const b = e.target.closest('[data-stage]'); if (!b) return; saveData(); S.stageIndex = +b.dataset.stage; S.step = 0; store.set('stage', S.stageIndex); enterStep(); });
 const doneKey = i => `${stage().id}-${stage().steps[i].id}`;
@@ -828,7 +860,7 @@ function renderStepCard() {
   const st = stage(), i = S.step, s = st.steps[i], ok = stepDone(i), card = $('#step-card');
   card.classList.toggle('done', ok);
   card.innerHTML = `<div><span class="control-label">${esc(tr('STAGE {a} · STEP {b} OF {c}', { a: S.stageIndex + 1, b: i + 1, c: st.steps.length }))}</span><h3>${esc(t(s.title))}</h3><p>${esc(t(s.text))}</p><p class="why"><b>${esc(t('Why:'))}</b> ${esc(t(s.why))}</p></div>
-    <div><span class="control-label">${esc(t(s.tool === 'painter' ? 'HOW, IN SUBSTANCE PAINTER' : s.tool === 'plan' ? 'HOW' : 'HOW, AS IN BLENDER'))}</span><ol>${s.how.map(h => `<li>${t(h)}</li>`).join('')}</ol></div>
+    <div><span class="control-label">${esc(t(s.tool === 'painter' ? 'HOW, IN SUBSTANCE PAINTER' : s.tool === 'photoshop' ? 'HOW, IN PHOTOSHOP' : s.tool === 'hotspot' ? 'HOW, IN A HOTSPOT TOOL' : s.tool === 'plan' ? 'HOW' : 'HOW, AS IN BLENDER'))}</span><ol>${s.how.map(h => `<li>${t(h)}</li>`).join('')}</ol></div>
     <div class="step-actions"><span class="step-state">${esc(t(ok ? '✓ Done' : 'Not yet'))}</span>
       ${ok && i < st.steps.length - 1 ? `<button type="button" class="exp-button" id="next-step">${esc(t('Next step →'))}</button>` : ''}
       ${ok && i === st.steps.length - 1 && S.stageIndex < STAGES.length - 1 ? `<button type="button" class="exp-button" id="next-stage">${esc(t('Next stage →'))}</button>` : ''}
@@ -845,7 +877,7 @@ $('#step-card').addEventListener('click', e => {
 let lastOk = null, lastCard = '';
 function checkProgress() {
   const ok = stepDone(S.step);
-  if (ok) { S.done[doneKey(S.step)] = true; store.set('done', S.done); }
+  if (ok && !S.done[doneKey(S.step)]) { S.done[doneKey(S.step)] = true; store.set('done', S.done); renderStageSwitch(); }
   if (ok && lastOk === false) { const title = step().title; setTimeout(() => { if (step().title === title) msg(tr('✓ Step done: {s}', { s: t(title) })); }, 900); }
   const key = `${S.stageIndex}|${S.step}|${ok}|${document.documentElement.lang}`;
   if (key !== lastCard) { renderGuide(); renderStepCard(); lastCard = key; }
@@ -854,15 +886,15 @@ function checkProgress() {
 function changed(save = true) {
   if (save) saveData();
   for (const id of [...S.sel]) if (!isMesh() || !meshOf(S.st).islands[id]) S.sel.delete(id);
-  build3D(); renderHeaders(); renderProps(); uvDirty = true; checkProgress();
+  HS.changed(); build3D(); renderHeaders(); renderProps(); uvDirty = true; checkProgress();
 }
 function enterStep() {
-  loadData(); S.undo = []; S.redo = []; S.sel.clear(); S.modal = null; S.hoverStrip = null; S.focusRow = null;
+  loadData(); S.undo = []; S.redo = []; S.sel.clear(); S.modal = null; S.hoverStrip = null; S.focusRow = null; HS.enter();
   lastOk = null; lastCard = ''; lastOk = stepDone(S.step);
   $('#status-msg').textContent = ''; clearTimeout(msgTimer);
   renderStageSwitch(); frame(S.st.scene); fitUV(); changed(false);
 }
-onLangChange(() => { lastCard = ''; renderStageSwitch(); renderProps(); uvDirty = true; checkProgress(); });
+onLangChange(() => { lastCard = ''; renderHeaders(); renderStageSwitch(); renderProps(); uvDirty = true; checkProgress(); });
 
 // ─── Keyboard ────────────────────────────────────────────────────────────────
 const ws = $('#workspace');
@@ -881,6 +913,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.target.closest('input, select, textarea') || !S.hover) return;
+  if (HS.key(e)) { e.preventDefault(); return; }
   const ctrl = e.ctrlKey || e.metaKey, low = e.key.toLowerCase();
   if (ctrl && low === 'z') { e.shiftKey ? redo() : undo(); e.preventDefault(); }
   else if (ctrl && low === 'y') { redo(); e.preventDefault(); }
@@ -898,4 +931,4 @@ canvas.addEventListener('contextmenu', e => { e.preventDefault(); if (S.modal) c
 // ─── Start ───────────────────────────────────────────────────────────────────
 resizeUV(); resize3D(); enterStep();
 // For tests and debugging.
-window.__trim = { debugReports: () => JSON.stringify(reports(S.st).filter(r => !r.ok)), S, STAGES, islandFaces: id => islandFaces(meshOf(S.st), id), strip: type => stripOf(type), solve: () => { step().solve(S.st); changed(); }, go: (a, b) => { saveData(); S.stageIndex = a; S.step = b; enterStep(); }, select: ids => { S.sel = new Set(ids); changed(false); }, toScr, V };
+window.__trim = { HS, debugReports: () => JSON.stringify(reports(S.st).filter(r => !r.ok)), S, STAGES, islandFaces: id => islandFaces(meshOf(S.st), id), strip: type => stripOf(type), solve: () => { step().solve(S.st); changed(); }, go: (a, b) => { saveData(); S.stageIndex = a; S.step = b; enterStep(); }, select: ids => { S.sel = new Set(ids); changed(false); }, toScr, V };

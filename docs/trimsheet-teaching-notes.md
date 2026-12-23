@@ -94,3 +94,47 @@ The lab now follows the order of a real trim sheet: Read → Choose the texel de
 - s2 Fill layers (Oak Planks, Sandstone Blocks, Wrought Iron) with masks by Color Selection on the ID colours. An unmasked layer on top covers everything.
 - s3 Edge wear from Curvature, Dirt from AO, export preset Unreal Engine (Packed): BaseColor, Normal DirectX, OcclusionRoughnessMetallic.
 - Simplifications: AO and curvature come from the height field of the sheet (blurred differences), not ray-traced; Painter materials reuse the painted colours of the sheet.
+
+### The offset test (s4)
+- After Felyx McGarry's guide: Filter › Other › Offset by half the width (512 of 1024), vertical 0, then paint out the line. Check: offset within 64 px of 512 and 31 of 32 cells of the seam painted.
+- The 3D view shows three repeats, so the seam appears every 2 m. Talk about the normal map too, and about WrapMode in ZBrush as prevention.
+- Simplification: painting only repairs the seam; it does not paint anything else.
+
+## Hotspots (stages 10–12) · `hotspot.js`, `hotpaint.js`, `hotspot-ui.js`
+
+A 1024 × 1024 stone sheet at 512 px/m with 12 closed panels and 3 trims. Panels (m): 1×1, 0.5×1, 0.25×1, 0.25×0.5 (two), 1×0.5, 0.5×0.5 (two), 1×0.25, 0.5×0.25, 0.25×0.25 (two). Trims: 12.5 cm and two of 6.25 cm.
+
+- **The rule**: for each patch, compare width with width and height with height as a ratio of at least 1; the worse of the two is the stretch. The smallest stretch wins. A tiling patch is judged only across. This follows the description of Anvil (worst direction counts, trims only across). Scythe does not document its exact scoring.
+- **Good** means a stretch of ×1.25 or less: a criterion of this lab, not of the tools.
+
+| Step | Scene | Check |
+|---|---|---|
+| o1 You are the algorithm | four loose faces | lintel, jamb, cornice (a strip) and a block with no exact match (0.5×0.5 is the closest, ×1.12) |
+| o2 Cut the sheet in halves | nine sizes of the kit | every size ≤ ×1.25. The reference solution takes 8 cuts |
+| o3 Bevels at 45 degrees | a big and a small cube, hard edges | angle 43–47°, width 8–25 px (a fifth of the smallest panel) |
+| c1 Draw the patches | sheet and gatehouse | every painted rectangle has its patch, none crosses a groove. Overlapping patches on whole blocks are allowed |
+| c2 What each patch may do | three stones, cornice, base and post | trims tile and rotate, panels do not rotate or mirror in Y, Inset 1–4 px |
+| a1 One key, a whole gatehouse | 55 faces | all fitted, and the two pairs of lintel faces fitted as one surface |
+| a2 When nothing fits | wall of 4 × 2 m and a stair | the wall on rectangles at ≤ ×1.25 and the stair side on the Fill |
+| a3 Break the repetition | 18 equal faces | four looks or more, and no stone with the rain sideways or upwards |
+| a4 Strip, hotspot, tileable or unique? | courtyard | the six parts right |
+
+### Teaching points worth stopping on
+- **o1**: let the class vote before clicking. The cornice question links with stage 1: only U is free.
+- **o2**: ask for the fewest cuts. Someone will cut the last 512 × 512 piece and lose the 1 × 1 m face: that is the lesson.
+- **o3**: 90° − 2 × angle is the break between the two normals; at 45° it is zero. The model must stay hard-edged.
+- **a1**: before pressing the key, orbit the gatehouse with the generic projection. Then click a face and read the ranking.
+- **a2**: turn the Fill on without cuts: the wall also becomes Fill (×4 is over the limit of ×2). Both options are valid in a project; the exercise asks for blocks.
+
+### What comes from each source
+- Scythe (Unreal): one asset per layout, patches, Allow Rotation / Mirror X / Mirror Y / Tiling / Inset, Shift F and Shift H, overlapping patches.
+- AnvilCSG (Unity): kinds of rectangle (panel, trim, fill), the matching rule, the ×2 limit, the 70% rule for shapes, Best Fit / Random / Shuffle, joined surfaces, Detect Grid.
+- Default Interactive: the origin (Valve), no perfect layout, 45° bevels, hard edges, tools for each program.
+- Beyond Extent: sizes that halve (512, 256, 128…), swappable layouts, hybrid trim sheets, decals for one-off details.
+- Felyx McGarry: planning on top of the concept, WrapMode, the offset test.
+- Voxel School: when to use a unique texture, constant texel density, one shared PBR set.
+
+### Simplifications
+- The shortcuts are the ones of Scythe; other tools use their own.
+- The stretch shown is the worst side, not the area.
+- In c2 the turned stones are fixed (two of three), so the effect is always visible.
