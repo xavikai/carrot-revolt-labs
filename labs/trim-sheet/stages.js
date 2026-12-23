@@ -3,6 +3,7 @@ import { TYPES, TYPE_IDS, DEFAULT_LAYOUT, DEFAULT_PAD, DEFAULT_STRIPS, stripsOf,
 import { scene, solvedUV, scatter, arc } from './props.js?v=2';
 import { report, islandFaces, bbox, place } from './uv.js?v=2';
 import { PLATFORMS, platformTD, rightSheet, PROJECTS } from './plan.js?v=1';
+import { RIGHT_WIRES, wiresReport, startInstances, goodInstances, instanceReport, detailReport, emptyPaint, mossPaint, paintReport, blendReport, triReport, startDecals, goodDecals, decalsReport, meshDecalReport, TOP_CASES } from './mix.js?v=1';
 import { paletteReport, goodPalette, bleedReport, gradReport, startGradients, goodGradients, themeReport, startMaps, goodMaps, mapsReport, colOf } from './palette.js?v=1';
 import { copyPatches, UNCUT, SHEET, PANELS, TRIMS, goodAsset, cut, kitScores, GOOD, MATCH_Q, bevelReport, assetReport, flagReport, gateReport, wallReport, repeatReport, GATE, CASES, isTrim } from './hotspot.js?v=2';
 import { PLANE_M, MAX_H, defaultBake, defaultPainterBake, normalReport, idReport, painterReport, layerReport, wearReport, rightMaterials } from './bake.js?v=1';
@@ -27,6 +28,8 @@ export function defaultState() {
     offset: 0, healed: '', patches: [], bevelDeg: 20, bevelPx: 12, grid: 32, gate: {}, cols: 1, rows: 1, fitted: false, fill: false, random: false, seed: 1, answers: {},
     // Palettes and gradients.
     pal: {}, cell: 8, filter: 'point', compress: false, fillCell: false, grads: {}, unlit: false, theme: 'day', seen: {}, edits: {}, maps: [],
+    // Mix in the engine.
+    wires: {}, inst: [], detail: {}, density: 3, paint: '', wire: false, blendOpt: {}, tri: {}, decals: [], md: {},
   };
 }
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -58,7 +61,7 @@ export const QUIZ = [
 ];
 // ─── Stages ──────────────────────────────────────────────────────────────────
 export const SEAM_CELLS = 32;
-export const CHAPTERS = [{ from: 0, name: 'Build the sheet' }, { from: 6, name: 'Use the strips' }, { from: 9, name: 'Hotspots' }, { from: 12, name: 'Palettes and gradients' }, { from: 14, name: 'Everything together' }];
+export const CHAPTERS = [{ from: 0, name: 'Build the sheet' }, { from: 6, name: 'Use the strips' }, { from: 9, name: 'Hotspots' }, { from: 12, name: 'Palettes and gradients' }, { from: 14, name: 'Mix in the engine' }, { from: 17, name: 'Everything together' }];
 export const STAGES = [
   {
     id: 'read', name: 'Read a trim sheet', sub: 'Strips · U repeat · quiz',
@@ -487,7 +490,94 @@ export const STAGES = [
     ],
   },
   {
-    id: 'choose', name: 'Choose the technique', sub: 'Strip · hotspot · tileable · palette · unique',
+    id: 'mask', name: 'RGB masks', sub: 'Three masks in one image · instances · detail',
+    steps: [
+      {
+        id: 'm1', title: 'Three masks in one image',
+        text: 'Until now each texture carried its colour inside. A layered material works in another way: it has a few plain layers (metal, paint, dirt) and a mask that says where each one goes. A mask is only a grey image, and an RGB image has three channels, so three masks travel in one file. This crate has its mask, but someone connected the channels wrongly: there is paint only on the edges and dirt where the paint should be.',
+        how: ['Look at each channel on its own: <b>R</b>, <b>G</b> and <b>B</b>. White means “here”.', 'Ask what each one draws: the edges, the hollows and the bottom, or almost everything with chips.', 'Connect each channel to its effect until the crate makes sense.'],
+        why: 'The baked maps of stages 5 and 6 are good masks: curvature gives the edges and AO gives the hollows. When you import a mask in the engine, turn <b>sRGB</b> off: it holds data and not colour.',
+        tool: 'plan', start: { scene: 'mixmask', wires: { r: 'paint', g: 'wear', b: 'dirt' } },
+        check: s => wiresReport(s.wires).ok,
+        solve: s => { s.wires = { ...RIGHT_WIRES }; },
+      },
+      {
+        id: 'm2', title: 'One mask, many crates',
+        text: 'The mask says where, and the material decides what and how much. So the same images give a new red crate, an old blue one and a dirty yellow one. In Unreal each version is a Material Instance and in Unity it is a Material Variant or a property override: only the numbers change. Now the three crates are the same. Make them look like three different ones.',
+        how: ['Select a crate in the 3D view or in the side panel.', 'Give each crate its own <b>Paint colour</b>.', 'Make one almost new and another very worn with <b>Wear</b>.'],
+        why: 'It is the same idea as the sheets of stage 9, but inside the shader. It costs a few more texture reads per pixel in exchange for much less memory.',
+        tool: 'plan', start: { scene: 'mixinst', inst: startInstances() },
+        check: s => instanceReport(s.inst).ok,
+        solve: s => { s.inst = goodInstances(); },
+      },
+      {
+        id: 'm3', title: 'Detail for close views',
+        text: 'The camera stops a few centimetres from this stone and the texture has no more pixels: it is blurry. Making it eight times bigger would cost sixty-four times more memory. A detail map does it for almost nothing: a small grey tile, with its normal map, that repeats many times on top and adds grain. Few repeats are still blurry; too many draw a pattern.',
+        how: ['Raise <b>Repeats per metre</b> until the detail reaches 1024 px/m.', 'Stop before the pattern shows: 10 repeats at most.', 'Set <b>Strength</b> between 0.3 and 0.7: the grain is seen, but the stone below still rules.'],
+        why: 'From far away the detail only adds noise, so engines let you fade it with distance. One tile of grain works for stone, plaster and concrete, and another one for metal.',
+        tool: 'plan', start: { scene: 'mixdetail', detail: { tiling: 1, strength: 0 } },
+        check: s => detailReport(s.detail).ok,
+        solve: s => { s.detail = { tiling: 6, strength: 0.5 }; },
+      },
+    ],
+  },
+  {
+    id: 'blend', name: 'Blending materials', sub: 'Vertex paint · height · triplanar',
+    steps: [
+      {
+        id: 'v1', title: 'Paint with the vertices',
+        text: 'This wall uses a tileable stone, and it could be any wall of the game. You want moss only here, where the ground is damp. Vertex paint stores a number in each vertex, and the material uses it to change from stone to moss. No new texture is needed. But there is a condition: only vertices can hold paint, and between two of them the value is a straight blend. This wall has four.',
+        how: ['Paint the bottom of the wall in the 3D view. With 4 vertices nothing useful comes out: try it.', 'Choose a mesh with more vertices: <b>91</b> or <b>1225</b>.', 'Paint moss on the lower part and leave the upper part clean. <b>X</b> changes between painting and erasing.'],
+        why: 'With Nanite or with very dense meshes the vertices are already there. If the mesh must stay simple, Unreal can also paint on a small texture of each object (Mesh Paint, Textures), which does not depend on the vertices.',
+        tool: 'plan', start: { scene: 'mixpaint', density: 1, paint: emptyPaint(1), wire: true, blendOpt: { height: true, contrast: 0.7 } },
+        check: s => paintReport(s.paint, s.density).ok,
+        solve: s => { s.density = 3; s.paint = mossPaint(3); },
+      },
+      {
+        id: 'v2', title: 'Let the height decide',
+        text: 'The paint is right, but the moss looks like green fog: halfway, the material shows half stone and half moss in every pixel. Real moss grows first in the joints and reaches the face of the blocks later. The stone already has that information in its height map. With it, each pixel chooses: where the stone is low the moss wins early, and where it is high it wins late.',
+        how: ['Turn on <b>Use the height of the stone</b>.', 'Raise the <b>Contrast</b> until the edge is clear.', 'Do not go to the end: above 0.9 the edge breaks into jagged pixels.'],
+        why: 'In Unreal this is the HeightLerp function. It works for any pair: sand over paving stones, snow over rock, water in the holes of a road. That is why it is worth exporting the height of every tileable texture.',
+        tool: 'plan', start: { scene: 'mixblend', density: 3, paint: mossPaint(3), blendOpt: { height: false, contrast: 0.1 } },
+        check: s => blendReport(s.blendOpt).ok,
+        solve: s => { s.blendOpt = { height: true, contrast: 0.75 }; },
+      },
+      {
+        id: 'v3', title: 'Without UVs: triplanar',
+        text: 'Rocks, cliffs and terrain have shapes that no unwrap likes: in these rocks the UVs close up at the poles and stretch at the sides. Triplanar mapping forgets the UVs. It projects the same tileable texture from three directions, front, side and top, and each pixel uses the one that looks at it most directly. As the projection comes from the world, all the rocks have the same texel density, whatever their size.',
+        how: ['Compare <b>UV</b>, <b>One axis</b> and <b>Triplanar</b>. With one axis, look at the vertical sides.', 'Set <b>Size of the tile</b> so that the density matches the walls: 512 px/m with a tile of 1024 px.', 'Set <b>Sharpness of the blend</b> between 3 and 12: lower is blurry, higher shows a cut.'],
+        why: 'It costs three reads per texture instead of one. And if the object moves, a world projection slides over it: use it on what stays still, or project from the object. For floors and walls, one axis is often enough.',
+        tool: 'plan', start: { scene: 'mixtri', tri: { mode: 'uv', scale: 5, sharp: 1 } },
+        check: s => triReport(s.tri).ok,
+        solve: s => { s.tri = { mode: 'tri', scale: 2, sharp: 6 }; },
+      },
+    ],
+  },
+  {
+    id: 'decals', name: 'Decals', sub: 'Projected · mesh decals',
+    steps: [
+      {
+        id: 'd1', title: 'Projected decals',
+        text: 'A wall that repeats needs something that happens only once: a leak, a poster, a crack. If you paint it in the texture, it repeats too. A decal is a box that projects an image on everything inside it, and the wall below does not change. The size of the box is the size of the image, and its depth decides how far it reaches. This poster has too much depth: it goes over the corner of the pillar, smears on its side and lands on the wall behind.',
+        how: ['Fix the poster: drag it to a flat area, or reduce its size so that it fits on the pillar.', 'Choose other decals in the sheet and click on the wall. You need three different ones.', 'Each box must be entirely on one surface. A depth of about 0.1 m is enough here.'],
+        why: 'In Unreal they are Decal Actors and in Unity, Decal Projectors. Each one paints again the pixels it covers, so many big ones on top of each other are expensive. Put all the images in one sheet, as here.',
+        tool: 'plan', start: { scene: 'mixdecal', decals: startDecals() },
+        check: s => decalsReport(s.decals).ok,
+        solve: s => { s.decals = goodDecals(); },
+      },
+      {
+        id: 'd2', title: 'Mesh decals',
+        text: 'Bolts, vents, seams and plates do not need modelling or baking. A mesh decal is a small plane placed just above the surface that takes its piece from a decal sheet. The trick is in what it changes: only the normal. The paint and the rust below stay, and it looks as if the bolt were part of the plate. These ones float in the air and bring their own grey colour.',
+        how: ['Lower the <b>Offset</b>: close enough not to float, but not 0, because two surfaces at the same depth flicker. Between 0.5 and 3 mm.', 'Turn off <b>Colour</b>, so that the decal does not hide the paint.', 'Turn on <b>Normal</b>: now the relief comes from the decal.'],
+        why: 'Star Citizen and Alien Isolation used it on whole ships and stations: bodies with tileable materials and the detail in decals. It is what allows huge hard-surface objects that look sharp from up close.',
+        tool: 'plan', start: { scene: 'mixbolts', md: { offset: 12, chColor: true, chNormal: false } },
+        check: s => meshDecalReport(s.md).ok,
+        solve: s => { s.md = { offset: 1, chColor: false, chNormal: true }; },
+      },
+    ],
+  },
+  {
+    id: 'choose', name: 'Choose the technique', sub: 'The base · what goes on top',
     steps: [
       {
         id: 'a4', title: 'Which technique?',
@@ -497,6 +587,15 @@ export const STAGES = [
         tool: 'plan', start: { scene: 'hscase', patches: goodAsset() },
         check: s => CASES.every(c => s.answers[c.id] === c.a),
         solve: s => { for (const c of CASES) s.answers[c.id] = c.a; },
+      },
+      {
+        id: 'a5', title: 'What goes on top?',
+        text: 'You have the base of each surface. Now the courtyard needs to be alive: moss, wear, signs, bolts. Ask two questions. Does it follow the model or the place? What follows the model, like wear on the edges, goes in a mask; what belongs to a place goes in vertex paint or in a decal. And does it have a shape of its own? A sign or a bolt does, so it is a decal; moss does not, so you paint it. If only sharpness is missing, a detail map.',
+        how: ['Read each case in the side panel: it lights up in the 3D view when you point at it.', 'Choose the layer for each one.', 'Read the reason under each right answer.'],
+        why: 'Order of work that usually helps: first the base with sheets and tileables, then vertex paint to break the big surfaces, then decals for the stories, and detail maps only where the camera comes close.',
+        tool: 'plan', start: { scene: 'hstop', patches: goodAsset() },
+        check: s => TOP_CASES.every(c => s.answers[c.id] === c.a),
+        solve: s => { for (const c of TOP_CASES) s.answers[c.id] = c.a; },
       },
     ],
   },

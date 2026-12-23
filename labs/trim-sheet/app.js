@@ -6,16 +6,18 @@ import { SIZE, DENSITY, TYPES, TYPE_IDS, HEIGHTS, PADS, PALETTES, DEFAULT_STRIPS
 import { paintSheet, mip, fields, bakeNormal, bakeID, aoCurvature, grayCanvas, composeLayers, flipGreen } from './paint.js?v=4';
 import { report, problem, islandFaces, bbox, cloneUV, translate, scale as scaleUV, rotate as rotateUV, followActiveQuads, alignRotation, fitToTrim, density, cornerNormals } from './uv.js?v=2';
 import { propOf, solvedUV } from './props.js?v=2';
-import { STAGES, CHAPTERS, QUIZ, startState, meshOf, layoutInfo, reports, MESH_SCENES } from './stages.js?v=5';
+import { STAGES, CHAPTERS, QUIZ, startState, meshOf, layoutInfo, reports, MESH_SCENES } from './stages.js?v=6';
 import { PLATFORMS, PLATFORM_IDS, TD_STEPS, screenPxPerM, targetTD, platformTD, sharpness, SHEET_SIZES, sheetNeed, rightSheet, setMB, PROJECTS, SET_METRES, padFor } from './plan.js?v=1';
 import { DEPTH, MAX_H, PLANE_M, MATERIALS, MATERIAL_OF, normalReport, idReport, ENGINES, PAINTER_MAPS, MAP_NAMES, ID_SOURCES, DIAG, painterReport, SMART, layerReport, wearReport, EXPORTS } from './bake.js?v=1';
+import { createMixUI, MIX_CAMS } from './mix-ui.js?v=1';
+import mixDictionary from './i18n-mix.js?v=1';
 import { createPaletteUI, PAL_CAMS } from './palette-ui.js?v=1';
 import paletteDictionary from './i18n-palette.js?v=1';
-import { createHotspotUI, HS_CAMS } from './hotspot-ui.js?v=2';
+import { createHotspotUI, HS_CAMS } from './hotspot-ui.js?v=3';
 import { t, tr, onLangChange, addDictionary } from '../../i18n.js';
 import dictionary from './i18n.js?v=3';
 import hotspotDictionary from './i18n-hotspot.js?v=2';
-addDictionary(dictionary); addDictionary(hotspotDictionary); addDictionary(paletteDictionary);
+addDictionary(dictionary); addDictionary(hotspotDictionary); addDictionary(paletteDictionary); addDictionary(mixDictionary);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -75,9 +77,9 @@ const grid = new THREE.GridHelper(12, 24, 0x555555, 0x474747); scene3.add(grid);
 const world = new THREE.Group(); scene3.add(world);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.38 })); floor.position.y = -0.006; floor.receiveShadow = true; scene3.add(floor);
 let dirty = true, meshObj = null, overlayObj = null, faceOfTri = [];
-const CAMS = { ...HS_CAMS, ...PAL_CAMS, platform: [[0, 1.2, 2.5], [0, 1.2, 0]], sheetsize: [[0, 1.4, 3.8], [0, 1.2, 0]], highpoly: [[2.4, 2.0, 4.8], [0, 1.25, 0]], bake: [[1.4, 1.7, 4.9], [0, 1.25, 0]], painter: [[1.4, 1.7, 4.9], [0, 1.25, 0]], wall: [[1.8, 1.7, 6.2], [0, 0.95, 0]], column: [[1.9, 1.6, 3.4], [0, 0.7, 0]], chest: [[1.6, 1.3, 2.1], [0, 0.25, 0]], beam: [[2.3, 2.0, 3.9], [0, 0.6, 0]], all: [[0.5, 3.5, 9.6], [0, 0.5, -0.1]], board: [[0, 1.4, 3.8], [0, 1.2, 0]] };
+const CAMS = { ...HS_CAMS, ...PAL_CAMS, ...MIX_CAMS, platform: [[0, 1.2, 2.5], [0, 1.2, 0]], sheetsize: [[0, 1.4, 3.8], [0, 1.2, 0]], highpoly: [[2.4, 2.0, 4.8], [0, 1.25, 0]], bake: [[1.4, 1.7, 4.9], [0, 1.25, 0]], painter: [[1.4, 1.7, 4.9], [0, 1.25, 0]], wall: [[1.8, 1.7, 6.2], [0, 0.95, 0]], column: [[1.9, 1.6, 3.4], [0, 0.7, 0]], chest: [[1.6, 1.3, 2.1], [0, 0.25, 0]], beam: [[2.3, 2.0, 3.9], [0, 0.6, 0]], all: [[0.5, 3.5, 9.6], [0, 0.5, -0.1]], board: [[0, 1.4, 3.8], [0, 1.2, 0]] };
 // The hotspot scenes are wide: in a narrow view the camera steps back so that nothing is cut off.
-function frame(kind) { let [p, tg] = CAMS[kind] || CAMS.wall; if (HS_CAMS[kind] || PAL_CAMS[kind]) { const k = Math.max(1, 0.98 / camera.aspect); p = p.map((v, i) => tg[i] + (v - tg[i]) * k); } camera.fov = 35; camera.updateProjectionMatrix(); camera.position.set(...p); controls.target.set(...tg); controls.update(); if (kind === 'platform') gameCamera(); dirty = true; }
+function frame(kind) { let [p, tg] = CAMS[kind] || CAMS.wall; if (HS_CAMS[kind] || PAL_CAMS[kind] || MIX_CAMS[kind]) { const k = Math.max(1, 0.98 / camera.aspect); p = p.map((v, i) => tg[i] + (v - tg[i]) * k); } camera.fov = 35; camera.updateProjectionMatrix(); camera.position.set(...p); controls.target.set(...tg); controls.update(); if (kind === 'platform') gameCamera(); dirty = true; }
 const matOf = (map, normalMap) => new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.82, metalness: 0, side: THREE.FrontSide, shadowSide: THREE.DoubleSide });
 const overlayMat = new THREE.MeshBasicMaterial({ color: 0xffa629, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
 const hoverMat = new THREE.MeshBasicMaterial({ color: 0x4fc3ff, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
@@ -180,6 +182,10 @@ canvas.addEventListener('pointerdown', e => {
   const id = hit ? meshOf(S.st).faces[faceOfTri[hit.faceIndex]].island : null;
   pick(id, e.shiftKey);
 });
+
+// Painting on the wall and moving decals: the pointer goes on over the 3D view.
+const aim = e => { const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera); };
+canvas.addEventListener('pointermove', e => { if (S.st && HS.owns() && HS.dragging()) { aim(e); HS.drag3D(ray); } });
 
 // ─── UV Editor ───────────────────────────────────────────────────────────────
 const uvc = $('#uv'), uvHost = $('#uv-host'), ctx = uvc.getContext('2d');
@@ -287,7 +293,7 @@ uvc.addEventListener('pointerdown', e => {
 });
 uvc.addEventListener('contextmenu', e => e.preventDefault());
 uvc.addEventListener('auxclick', e => e.preventDefault());
-window.addEventListener('pointerup', () => { pan = null; if (HS.owns()) HS.up(); });
+window.addEventListener('pointerup', () => { pan = null; if (HS.owns()) { HS.up(); HS.drop3D(); } });
 uvc.addEventListener('pointermove', e => {
   const r = uvc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   pointer = { x, y, inUV: true };
@@ -814,11 +820,11 @@ const SHARED = {
   colorSheet: () => colorImg([{ mat: 'wood', mask: 'wood', edge: true, dirt: true }, { mat: 'stone', mask: 'stone', edge: true, dirt: true }, { mat: 'iron', mask: 'iron', dirt: true }]),
   light: (s, env) => { sun.intensity = s; scene3.environmentIntensity = env; },
   frame: kind => frame(kind),
-  paletteProps: () => PAL.props(), paletteSample: () => PAL.sample(),
+  paletteProps: () => PAL.props(), paletteSample: () => PAL.sample(), mixProps: () => MIX.props(), mixSamples: () => MIX.samples(),
 };
-const HOT = createHotspotUI(SHARED), PAL = createPaletteUI(SHARED);
+const HOT = createHotspotUI(SHARED), PAL = createPaletteUI(SHARED), MIX = createMixUI(SHARED);
 // One editor at a time: calls go to the one that owns the current scene.
-const HS = new Proxy({}, { get: (_, k) => k === 'owns' ? () => HOT.owns() || PAL.owns() : k === 'enter' ? () => { HOT.enter(); PAL.enter(); } : (...a) => (PAL.owns() ? PAL : HOT)[k](...a) });
+const HS = new Proxy({}, { get: (_, k) => k === 'owns' ? () => HOT.owns() || PAL.owns() || MIX.owns() : k === 'enter' ? () => { HOT.enter(); PAL.enter(); MIX.enter(); } : (...a) => (PAL.owns() ? PAL : MIX.owns() ? MIX : HOT)[k]?.(...a) });
 $('#props').addEventListener('click', e => { const b = e.target.closest('button[data-hs]'); if (b) HS.action(b.dataset.hs, b.dataset.v, b); });
 $('#props').addEventListener('change', e => { const el = e.target.closest('select[data-hs], input[type=checkbox][data-hs], input[type=color][data-hs]'); if (el) HS.action(el.dataset.hs, el.dataset.v, el); });
 $('#props').addEventListener('input', e => { const el = e.target.closest('input[type=range][data-hs]'); if (el) HS.slide(el); });
@@ -939,4 +945,4 @@ canvas.addEventListener('contextmenu', e => { e.preventDefault(); if (S.modal) c
 // ─── Start ───────────────────────────────────────────────────────────────────
 resizeUV(); resize3D(); enterStep();
 // For tests and debugging.
-window.__trim = { HS, PAL, HOT, debugReports: () => JSON.stringify(reports(S.st).filter(r => !r.ok)), S, STAGES, islandFaces: id => islandFaces(meshOf(S.st), id), strip: type => stripOf(type), solve: () => { step().solve(S.st); changed(); }, go: (a, b) => { saveData(); S.stageIndex = a; S.step = b; enterStep(); }, select: ids => { S.sel = new Set(ids); changed(false); }, toScr, V };
+window.__trim = { HS, MIX, PAL, HOT, debugReports: () => JSON.stringify(reports(S.st).filter(r => !r.ok)), S, STAGES, islandFaces: id => islandFaces(meshOf(S.st), id), strip: type => stripOf(type), solve: () => { step().solve(S.st); changed(); }, go: (a, b) => { saveData(); S.stageIndex = a; S.step = b; enterStep(); }, select: ids => { S.sel = new Set(ids); changed(false); }, toScr, V };

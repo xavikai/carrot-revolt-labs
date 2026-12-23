@@ -608,6 +608,10 @@ footer span:nth-child(3){margin-left:auto}
 .hp-load{display:grid;grid-template-columns:1fr auto;gap:4px 6px;align-items:center;margin:6px 0;font-size:12px;color:#c9c9c9}.hp-load b{grid-column:1;color:#fff;font-weight:500}.hp-load button{grid-row:1/3;grid-column:2;background:#545454;border:1px solid #1b1b1b;color:#eee;border-radius:4px;padding:5px 8px;cursor:pointer}
 .sb-empty.pad{padding:6px 10px}
 
+/* Mix in the engine */
+.mix-three{grid-template-columns:repeat(3,1fr)!important}.mix-four{grid-template-columns:repeat(4,1fr)!important}
+.mix-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}.mix-dot.r{background:#ff6b60}.mix-dot.g{background:#6fd36f}.mix-dot.b{background:#6fa0ff}
+.mix-wire select{grid-column:2/-1;width:100%}
 /* Palettes and gradients */
 .pal-parts button{display:flex;align-items:center;justify-content:space-between}.pal-chip{width:26px;height:14px;border-radius:3px;border:1px dashed #888}.pal-chip[style]{border-style:solid;border-color:#111}
 .pal-label{margin:8px 0 4px;font-size:11.5px;color:#bdbdbd}.pal-two{grid-template-columns:1fr 1fr!important}

@@ -1,21 +1,23 @@
 // Game Texturing Techniques: the editors of the hotspot steps and of the offset test (left editor, 3D view and side panel).
 // `A` is what app.js shares: { THREE, S, ctx, uvc, uvHost, V, toScr, world, grid, disposables, texture, commit, renderProps, redraw, build, msg, statRow, colorSheet, hoverMat, overlayMat, stepId }.
 import { SIZE, DENSITY } from './sheet.js?v=1';
-import { SEAM_CELLS } from './stages.js?v=5';
+import { SEAM_CELLS } from './stages.js?v=6';
 import { paintHotspots, paintFill } from './hotpaint.js?v=2';
+import { TOP_CASES, TOP_ANSWERS } from './mix.js?v=1';
 import * as H from './hotspot.js?v=2';
 import { t, tr } from '../../i18n.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const dim = m => String(+m.toFixed(3)), size = (w, h) => `${dim(w)} × ${dim(h)} m`, fit = s => `×${s.toFixed(2)}`;
 const GRIDS = [16, 32, 64, 128, 256];
-export const HS_SCENES = new Set(['offset', 'hsmatch', 'hscut', 'hsbevel', 'hsdraw', 'hsflags', 'hsgate', 'hsbig', 'hsvary', 'hscase']);
-export const HS_CAMS = { offset: [[0, 1.4, 6.6], [0, 1.2, 0]], hsmatch: [[0, 1.45, 5.6], [0, 1.45, 0]], hscut: [[-0.38, 1.4, 4.7], [-0.38, 1.38, 0]], hsbevel: [[1.7, 1.75, 2.6], [0, 0.75, 0]], hsdraw: [[2.2, 2.6, 6.2], [0.1, 1.35, 0]], hsflags: [[-0.05, 1.3, 5.9], [-0.05, 1.3, 0]], hsgate: [[2.2, 2.6, 6.2], [0.1, 1.35, 0]], hsbig: [[-1.2, 1.9, 8.2], [0, 0.9, 0]], hsvary: [[0.6, 1.4, 5.4], [0, 1.15, 0]], hscase: [[4.6, 4.2, 8.6], [0, 0.9, 0.2]] };
+export const HS_SCENES = new Set(['offset', 'hsmatch', 'hscut', 'hsbevel', 'hsdraw', 'hsflags', 'hsgate', 'hsbig', 'hsvary', 'hscase', 'hstop']);
+export const HS_CAMS = { offset: [[0, 1.4, 6.6], [0, 1.2, 0]], hsmatch: [[0, 1.45, 5.6], [0, 1.45, 0]], hscut: [[-0.38, 1.4, 4.7], [-0.38, 1.38, 0]], hsbevel: [[1.7, 1.75, 2.6], [0, 0.75, 0]], hsdraw: [[2.2, 2.6, 6.2], [0.1, 1.35, 0]], hsflags: [[-0.05, 1.3, 5.9], [-0.05, 1.3, 0]], hsgate: [[2.2, 2.6, 6.2], [0.1, 1.35, 0]], hsbig: [[-1.2, 1.9, 8.2], [0, 0.9, 0]], hsvary: [[0.6, 1.4, 5.4], [0, 1.15, 0]], hscase: [[4.6, 4.2, 8.6], [0, 0.9, 0.2]], hstop: [[3.4, 2.9, 7], [0.1, 0.95, -0.2]] };
 
 export function createHotspotUI(A) {
   const { THREE, S, ctx, V, toScr } = A;
   const ui = { sel: new Set(), hover: -1, drag: null, faces: new Set(), hoverFace: -1, caseHover: null, pickMesh: null, tri: [], list: [], picks: [] };
   const st = () => S.st, is = k => st().scene === k;
+  const isCase = () => is('hscase') || is('hstop'), cases = () => is('hstop') ? TOP_CASES : H.CASES, answers = () => is('hstop') ? TOP_ANSWERS : H.ANSWERS;
   const owns = () => HS_SCENES.has(st().scene);
 
   // ─── Textures ───
@@ -81,9 +83,9 @@ export function createHotspotUI(A) {
     g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap(i => q[i]), 3)); const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }); A.disposables.push(m); A.world.add(new THREE.Mesh(g, m));
   }
   function build() {
-    ui.pickMesh = null; A.grid.visible = !is('hscase') && !is('offset');
+    ui.pickMesh = null; A.grid.visible = !isCase() && !is('offset');
     if (is('offset')) return buildOffset();
-    if (is('hscase')) return buildCases();
+    if (isCase()) return buildCases();
     const s = st(), patches = is('hsmatch') || is('hsbevel') ? H.SHEET : is('hsdraw') ? s.patches.map(p => ({ ...p, tile: H.isTrim(p) })) : s.patches, list = facesNow();
     const clay = list.filter(x => x[1] === 'clay'), fill = list.filter(x => x[1]?.fill), rest = list.filter(x => x[1] !== 'clay' && !x[1]?.fill);
     ui.list = list; const meshes = [];
@@ -119,6 +121,7 @@ export function createHotspotUI(A) {
     place(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.5, 10), marble), 0.27, 0.75, 0.2);
     const spot = [[-3.05, -0.9, 1.75, 0.2], [-2.6, -2.1, -1.95, 0.55], [-1.95, -0.35, 0.02, -0.02], [-2.3, -0.1, 0.24, 0.12]];
     A.paletteProps().forEach((m, i) => { m.position.set(spot[i][0] - spot[i][2], 0, spot[i][1] - spot[i][3]); add('village', m); });
+    if (is('hstop')) { for (const [k, l] of Object.entries(A.mixProps())) for (const m of l) { add(k, m); m.castShadow = k === 'painted'; } groups.closeup = [ped]; }
     ui.groups = groups; ui.halo = []; highlightCase();
   }
   function highlightCase() {
@@ -173,7 +176,7 @@ export function createHotspotUI(A) {
   function stroke(p, col, lw = 1, dash = null, inset = 0) { const [x, y, w, h] = box2(p); ctx.strokeStyle = col; ctx.lineWidth = lw; if (dash) ctx.setLineDash(dash); ctx.strokeRect(x + lw / 2 + inset, y + lw / 2 + inset, w - lw - 2 * inset, h - lw - 2 * inset); ctx.setLineDash([]); ctx.lineWidth = 1; }
   function draw(w, h) {
     if (is('offset')) return drawOffset();
-    if (is('hscase')) return drawTechniques(w, h);
+    if (isCase()) return drawTechniques(w, h);
     const s = st(), set = sheet(), [x, y] = toScr(0, 1);
     ctx.imageSmoothingEnabled = true; ctx.drawImage(is('hsbevel') ? set.normal : set.color, x, y, V.sc, V.sc);
     if (is('hsbevel')) return drawBevel(w, h);
@@ -214,8 +217,9 @@ export function createHotspotUI(A) {
   function wrap(text, x, y, max, lh) { let l = ''; for (const w of text.split(' ')) { if (ctx.measureText(l + w).width > max && l) { ctx.fillText(l.trim(), x, y); y += lh; l = ''; } l += w + ' '; } ctx.fillText(l.trim(), x, y); }
   function drawTechniques(w, h) {
     const q = [['trim', A.colorSheet(), 'Repeats in one direction. Shared by many props.'], ['hotspot', sheet().color, 'One rectangle per face. The tool chooses it.'], ['tile', fillSet().color, 'Repeats in both directions. No edges of its own.'], ['palette', A.paletteSample(), 'One tiny image of colours. Each part takes one.'], ['unique', uniqueAtlas(), 'Each pixel is used once. One object, up close.']];
-    const cols = w > 520 ? 3 : 2, rows = Math.ceil(5 / cols), cw = (w - 12 * (cols + 1)) / cols, ch = (h - 16) / rows, sz = Math.min(cw, ch - 76);
-    q.forEach(([k, img, text], i) => { const x = 12 + (i % cols) * (cw + 12) + (cw - sz) / 2, y = 10 + Math.floor(i / cols) * ch; ctx.imageSmoothingEnabled = true; ctx.drawImage(img, x, y, sz, sz); ctx.strokeStyle = '#777'; ctx.strokeRect(x + 0.5, y + 0.5, sz, sz); ctx.textBaseline = 'middle'; ctx.font = '700 13px Inter, Segoe UI, sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(t(H.ANSWERS[k]), x, y + sz + 14); ctx.font = '11.5px Inter, Segoe UI, sans-serif'; ctx.fillStyle = '#bbb'; wrap(t(text), x, y + sz + 31, Math.max(sz, cw - (cw - sz) / 2), 14); });
+    if (is('hstop')) { const m = A.mixSamples(); q.splice(0, 5, ['mask', m.mask, 'One image, three masks. It says where.'], ['vertex', m.vertex, 'Painted on the model, in the engine. It says where, here.'], ['decal', m.decal, 'An image placed on top. The base does not change.'], ['detail', m.detail, 'A small tile repeated on top, for close views.']); }
+    const cols = w > 520 && q.length > 4 ? 3 : 2, rows = Math.ceil(q.length / cols), cw = (w - 12 * (cols + 1)) / cols, ch = (h - 16) / rows, sz = Math.min(cw, ch - 76);
+    q.forEach(([k, img, text], i) => { const x = 12 + (i % cols) * (cw + 12) + (cw - sz) / 2, y = 10 + Math.floor(i / cols) * ch; ctx.imageSmoothingEnabled = true; ctx.drawImage(img, x, y, sz, sz); ctx.strokeStyle = '#777'; ctx.strokeRect(x + 0.5, y + 0.5, sz, sz); ctx.textBaseline = 'middle'; ctx.font = '700 13px Inter, Segoe UI, sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(t(answers()[k]), x, y + sz + 14); ctx.font = '11.5px Inter, Segoe UI, sans-serif'; ctx.fillStyle = '#bbb'; wrap(t(text), x, y + sz + 31, Math.max(sz, cw - (cw - sz) / 2), 14); });
   }
   // Two faces that meet at an outer corner, their bevels and the normals the light sees at the shared edge.
   function drawBevel(w, h) {
@@ -375,7 +379,7 @@ export function createHotspotUI(A) {
         + `<div class="panel bl"><h4>${esc(t('Allow on the panels'))}</h4>${[['mirrorX', 'Mirror X'], ['mirrorY', 'Mirror Y'], ['rotate', 'Rotation']].map(([k, n]) => `<label class="bl-check"><input type="checkbox" data-hs="vary" data-v="${k}"${on(k) ? ' checked' : ''}> <span data-no-i18n>${n}</span></label>`).join('')}</div>`
         + panel('Result', R('Different looks', `${r.kinds}`, r.kinds >= 4 ? 'good' : 'bad') + R('Equal neighbours', `${r.twins} / 27`, r.twins > 9 ? 'bad' : 'good') + R('Stones with rain going the wrong way', String(r.down), r.down ? 'bad' : 'good'));
     }
-    if (is('hscase')) return `<div class="panel"><h4>${esc(t('The courtyard'))}<small>${H.CASES.filter(c => s.answers[c.id] === c.a).length} / ${H.CASES.length}</small></h4>${H.CASES.map(c => { const a = s.answers[c.id], ok = a === c.a; return `<div class="hs-case${a ? ok ? ' ok' : ' no' : ''}" data-case="${c.id}"><p>${esc(t(c.q))}</p><div class="seg">${Object.entries(H.ANSWERS).map(([k, n]) => press('answer', `${c.id}:${k}`, a === k, esc(t(n)))).join('')}</div>${ok ? `<small>${esc(t(c.why))}</small>` : a ? `<small>${esc(t('Not the best one: look at its shape and at how often it repeats.'))}</small>` : ''}</div>`; }).join('')}</div>`;
+    if (isCase()) return `<div class="panel"><h4>${esc(t('The courtyard'))}<small>${cases().filter(c => s.answers[c.id] === c.a).length} / ${cases().length}</small></h4>${cases().map(c => { const a = s.answers[c.id], ok = a === c.a; return `<div class="hs-case${a ? ok ? ' ok' : ' no' : ''}" data-case="${c.id}"><p>${esc(t(c.q))}</p><div class="seg">${Object.entries(answers()).map(([k, n]) => press('answer', `${c.id}:${k}`, a === k, esc(t(n)))).join('')}</div>${ok ? `<small>${esc(t(c.why))}</small>` : a ? `<small>${esc(t('Not the best one: look at its shape and at how often it repeats.'))}</small>` : ''}</div>`; }).join('')}</div>`;
     return '';
   }
   function action(k, v, el) {
@@ -399,8 +403,8 @@ export function createHotspotUI(A) {
   }
   function enter() { ui.sel.clear(); ui.faces.clear(); ui.hover = -1; ui.drag = null; ui.painting = false; ui.caseHover = null; ui.list = []; before = null; clearTimeout(timer); }
   function changed() { for (const i of [...ui.sel]) if (!st().patches[i]) ui.sel.delete(i); }
-  const KEYS = { offset: [['LMB', 'Paint']], hsmatch: [['LMB', 'Choose a rectangle']], hscut: [['LMB', 'Select'], ['V', 'Side by side'], ['H', 'One above the other']], hsbevel: [], hsdraw: [['LMB', 'Drag: new patch'], ['[ ]', 'Grid'], ['Del', 'Delete']], hsflags: [['LMB', 'Select'], ['Shift', 'Add'], ['A', 'All']], hsgate: [['A', 'All'], ['Shift F', 'Individual faces'], ['Shift H', 'One surface']], hsbig: [], hsvary: [], hscase: [] };
+  const KEYS = { offset: [['LMB', 'Paint']], hsmatch: [['LMB', 'Choose a rectangle']], hscut: [['LMB', 'Select'], ['V', 'Side by side'], ['H', 'One above the other']], hsbevel: [], hsdraw: [['LMB', 'Drag: new patch'], ['[ ]', 'Grid'], ['Del', 'Delete']], hsflags: [['LMB', 'Select'], ['Shift', 'Add'], ['A', 'All']], hsgate: [['A', 'All'], ['Shift F', 'Individual faces'], ['Shift H', 'One surface']], hsbig: [], hsvary: [], hscase: [], hstop: [] };
   const keys = () => [...KEYS[st().scene], ['MMB', 'Orbit'], ['Ctrl Z', 'Undo']].map(([k, n]) => `<span>${k.split(k === '[ ]' ? ' ' : /(?<=Shift|Ctrl) /).map(x => `<kbd>${x}</kbd>`).join('')}${esc(t(n))}</span>`).join('');
-  const NAMES = { offset: 'Photoshop', hsmatch: 'Hotspot sheet', hscut: 'Hotspot sheet', hsbevel: 'Hotspot sheet', hsdraw: 'Hotspot Editor', hsflags: 'Hotspot Editor', hsgate: 'Hotspot sheet', hsbig: 'Hotspot sheet', hsvary: 'Hotspot sheet', hscase: 'Five techniques' };
-  return { keys, name: () => NAMES[st().scene], owns, build, draw, panel: side, action, slide, down, move, up, leave, pick, key, enter, changed, hoverCase: id => { if (is('hscase') && id !== ui.caseHover) { ui.caseHover = id; highlightCase(); } }, ui };
+  const NAMES = { offset: 'Photoshop', hsmatch: 'Hotspot sheet', hscut: 'Hotspot sheet', hsbevel: 'Hotspot sheet', hsdraw: 'Hotspot Editor', hsflags: 'Hotspot Editor', hsgate: 'Hotspot sheet', hsbig: 'Hotspot sheet', hsvary: 'Hotspot sheet', hscase: 'Five techniques', hstop: 'Four layers' };
+  return { keys, name: () => NAMES[st().scene], owns, build, draw, panel: side, action, slide, down, move, up, leave, pick, key, enter, changed, hoverCase: id => { if (isCase() && id !== ui.caseHover) { ui.caseHover = id; highlightCase(); } }, ui };
 }

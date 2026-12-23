@@ -104,6 +104,8 @@ import { CHAPTERS } from '../labs/trim-sheet/stages.js';
 import dictA from '../labs/trim-sheet/i18n.js';
 import dictB from '../labs/trim-sheet/i18n-hotspot.js';
 import dictC from '../labs/trim-sheet/i18n-palette.js';
+import dictD from '../labs/trim-sheet/i18n-mix.js';
+import * as M from '../labs/trim-sheet/mix.js';
 import * as P from '../labs/trim-sheet/palette.js';
 const area = l => l.reduce((a, p) => a + p.w * p.h, 0);
 test('the hotspot sheet covers every pixel once, before and after cutting', () => {
@@ -151,8 +153,8 @@ test('random picks: Mirror X keeps the rain down, Mirror Y and rotation do not',
   assert.ok(good > 30, 'most shuffles are valid');
 });
 test('every stage text has a Catalan and a Spanish version', () => {
-  const D = { ...dictA, ...dictB, ...dictC }, miss = [];
-  for (const k of [...CHAPTERS.map(c => c.name), ...STAGES.flatMap(s => [s.name, s.sub, ...s.steps.flatMap(p => [p.title, p.text, p.why, ...p.how])]), ...H.CASES.flatMap(c => [c.q, c.why]), ...H.MATCH_Q.map(q => q.q), ...Object.values(H.ANSWERS), ...P.FAMILIES, ...Object.values(P.KIND_NAME), ...Object.values(P.THEMES).map(q => q.name)]) if (!D[k]?.ca || !D[k]?.es) miss.push(k.slice(0, 60));
+  const D = { ...dictA, ...dictB, ...dictC, ...dictD }, miss = [];
+  for (const k of [...CHAPTERS.map(c => c.name), ...STAGES.flatMap(s => [s.name, s.sub, ...s.steps.flatMap(p => [p.title, p.text, p.why, ...p.how])]), ...H.CASES.flatMap(c => [c.q, c.why]), ...H.MATCH_Q.map(q => q.q), ...Object.values(H.ANSWERS), ...P.FAMILIES, ...M.TOP_CASES.flatMap(c => [c.q, c.why]), ...Object.values(M.TOP_ANSWERS), ...Object.values(M.EFFECTS), ...Object.values(M.DECALS), ...Object.values(M.MODES), ...Object.values(P.KIND_NAME), ...Object.values(P.THEMES).map(q => q.name)]) if (!D[k]?.ca || !D[k]?.es) miss.push(k.slice(0, 60));
   assert.deepEqual(miss, []);
 });
 test('palette and gradient UVs stay inside their column', () => {
@@ -166,4 +168,19 @@ test('every theme has one ramp per column and the level only uses known families
 test('clean palettes: point filter or point islands, no compression or 4 px cells, 64 px at most', () => {
   const ok = o => P.bleedReport({ cell: 1, filter: 'point', compress: false, fill: true, ...o }).ok;
   assert.ok(ok({})); assert.ok(ok({ filter: 'linear', fill: false })); assert.ok(ok({ cell: 4, compress: true })); assert.ok(!ok({ compress: true })); assert.ok(!ok({ filter: 'linear' })); assert.ok(!ok({ cell: 32 }));
+});
+test('vertex paint: only vertices hold paint, and four of them are not enough', () => {
+  assert.ok(!M.stroke(M.emptyPaint(1), 1, 1.5, 0.2).hit); assert.ok(M.stroke(M.emptyPaint(3), 3, 1.5, 0.2).hit);
+  let p = M.emptyPaint(1); for (const x of [0, 3]) for (let i = 0; i < 6; i++) p = M.stroke(p, 1, x, 0).paint; assert.ok(!M.paintReport(p, 1).ok);
+  for (const d of [2, 3]) { let q = M.emptyPaint(d); for (let k = 0; k < 4; k++) for (let x = 0; x <= 3; x += 0.1) for (const y of [0.05, 0.2, 0.35]) q = M.stroke(q, d, x, y).paint; assert.ok(M.paintReport(q, d).ok, 'mesh ' + d); assert.equal(q.length, M.vertsOf(d)); }
+});
+test('height blending starts in the joints and keeps the extremes', () => {
+  const o = { height: true, contrast: 0.75 }; assert.ok(M.blend(0.5, 0.1, o) > M.blend(0.5, 0.9, o)); assert.equal(M.blend(0, 0, o), 0); assert.ok(M.blend(1, 1, o) > 0.95); assert.equal(M.blend(0.4, 0.9, { height: false }), 0.4);
+});
+test('triplanar weights add up to one and follow the normal', () => { const w = M.triWeights([0.2, 0.9, 0.3], 6); assert.ok(Math.abs(w[0] + w[1] + w[2] - 1) < 1e-9 && w[1] > 0.95); });
+test('decals: the projection clips to the box, and corners and borders are reported', () => {
+  const q = M.newDecal('leak', 0, 1), p = M.project([[-2, 0, 0], [2, 0, 0], [2, 2, 0], [-2, 2, 0]], q); assert.equal(p.length, 4);
+  for (const v of p) { assert.ok(Math.abs(v[0]) <= 0.25 + 1e-9 && Math.abs(v[1] - 1) <= 0.25 + 1e-9); assert.ok(v[3] >= -1e-9 && v[3] <= 1 + 1e-9); }
+  assert.equal(M.project([[-2, 0, 1], [2, 0, 1], [2, 2, 1]], q).length, 0);
+  assert.ok(M.decalReport(q).ok); assert.ok(M.decalReport(M.startDecals()[0]).smear); assert.ok(!M.decalReport(M.newDecal('leak', 1.58, 1)).ok); assert.ok(M.decalReport({ ...M.newDecal('poster', 0.775, 1), s: 0.4 }).ok);
 });

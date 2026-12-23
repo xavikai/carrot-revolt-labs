@@ -284,17 +284,17 @@ export default {
     "ca": "Com reacciona una superfície a la llum, com el detall d'una escultura es converteix en imatges, i com una sola textura pot vestir tot un decorat.",
     "es": "Cómo reacciona una superficie a la luz, cómo el detalle de una escultura se convierte en imágenes, y cómo una sola textura puede vestir todo un decorado."
   },
-  "Texture a whole level with few images. Build a medieval trim sheet from scratch, with bakes in Blender and Substance Painter, and use it on walls, beams and chests. Give every face of a gatehouse its rectangle with hotspots. Colour a low-poly village with one tiny palette or gradient texture. Then choose the right technique for each surface.": {
-    "ca": "Textura tot un nivell amb poques imatges. Fes un trimsheet medieval des de zero, amb bakes a Blender i Substance Painter, i fes-lo servir en parets, bigues i cofres. Dona a cada cara d'una porta de castell el seu rectangle amb hotspots. Pinta un poble low poly amb una sola textura minúscula de paleta o de gradients. Després tria la tècnica adequada per a cada superfície.",
-    "es": "Texturiza todo un nivel con pocas imágenes. Haz un trimsheet medieval desde cero, con bakes en Blender y Substance Painter, y úsalo en paredes, vigas y cofres. Da a cada cara de una puerta de castillo su rectángulo con hotspots. Pinta un pueblo low poly con una sola textura minúscula de paleta o de gradientes. Después elige la técnica adecuada para cada superficie."
+  "Texture a whole level with few images. Build a medieval trim sheet from scratch, with bakes in Blender and Substance Painter, and use it on walls, beams and chests. Give every face of a gatehouse its rectangle with hotspots. Colour a low-poly village with one tiny palette or gradient texture. Mix materials in the engine with RGB masks, vertex paint, triplanar and decals. Then choose the right technique for each surface.": {
+    "ca": "Textura tot un nivell amb poques imatges. Fes un trimsheet medieval des de zero, amb bakes a Blender i Substance Painter, i fes-lo servir en parets, bigues i cofres. Dona a cada cara d'una porta de castell el seu rectangle amb hotspots. Pinta un poble low poly amb una sola textura minúscula de paleta o de gradients. Barreja materials al motor amb màscares RGB, vertex paint, triplanar i decals. Després tria la tècnica adequada per a cada superfície.",
+    "es": "Texturiza todo un nivel con pocas imágenes. Haz un trimsheet medieval desde cero, con bakes en Blender y Substance Painter, y úsalo en paredes, vigas y cofres. Da a cada cara de una puerta de castillo su rectángulo con hotspots. Pinta un pueblo low poly con una sola textura minúscula de paleta o de gradientes. Mezcla materiales en el motor con máscaras RGB, vertex paint, triplanar y decals. Después elige la técnica adecuada para cada superficie."
   },
   "Game Texturing Techniques": {
     "ca": "Tècniques de textura per a videojocs",
     "es": "Técnicas de textura para videojuegos"
   },
-  "Trim sheets · hotspots · palettes · gradients": {
-    "ca": "Trimsheets · hotspots · paletes · gradients",
-    "es": "Trimsheets · hotspots · paletas · gradientes"
+  "Trim sheets · hotspots · palettes · masks · decals": {
+    "ca": "Trimsheets · hotspots · paletes · màscares · decals",
+    "es": "Trimsheets · hotspots · paletas · máscaras · decals"
   },
   "SHARED TEXTURES": {
     "ca": "TEXTURES COMPARTIDES",

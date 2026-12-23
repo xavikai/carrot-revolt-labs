@@ -159,5 +159,33 @@ One 64 × 64 px image with 8 columns, always in the same order: plaster, stone, 
 - Simplifications: the compression is a simplified BC1 (two colours and two mixes per 4 × 4 block); mipmaps are only explained; the cost of the unique textures assumes 1 byte per pixel (BC7), without mipmaps.
 - Sources: the itch.io article (small sizes, Point filter, no compression, light at the top of the column, stretching islands, limits) and 80 Level (gradient strips, snapping islands, editing the palette without touching the model). The engine settings, extra maps and lightmap channel are general knowledge.
 
-## Choose the technique (stage 15)
+## Mix in the engine (stages 15–17) · `mix.js`, `mix-ui.js`
+
+The earlier chapters share textures; this one shows what the material does with them.
+
+| Step | Check |
+|---|---|
+| m1 Three masks in one image | R worn edges, G dirt, B paint |
+| m2 One mask, many crates | three clearly different colours; 0.4 or more between the least and the most worn |
+| m3 Detail for close views | 1024 px/m or more, 10 repeats per metre at most, strength 0.3–0.7 |
+| v1 Paint with the vertices | mesh of 91 or 1225 vertices, 60% of moss in the lower 35 cm, 12% at most above 95 cm |
+| v2 Let the height decide | height on, contrast 0.5–0.9 |
+| v3 Without UVs: triplanar | triplanar, 512 px/m (±30%), sharpness 3–12 |
+| d1 Projected decals | three different decals, each one entirely on one surface |
+| d2 Mesh decals | offset 0.5–3 mm, normal on, colour off |
+
+- **m1**: hide the names and ask what each grey image draws. The wrong wiring is as useful as the right one.
+- **v1**: let them paint with 4 vertices first. The whole wall turns green, or nothing happens in the middle.
+- **v2**: ask for other pairs that need the same (snow and rock, water and road).
+- **v3**: with One axis the sides show lines: it is the same column of pixels repeated.
+- **d1**: orbit to see the side of the pillar. A poster of 0.4 m also fits on the pillar.
+- **d2**: move the offset to 0 and then to 12 mm.
+
+Simplifications: the ranges are criteria of this lab, not of any engine. The mixes are computed on canvases, not in a node graph; only the triplanar runs in the shader, and only for the colour. The flicker at 0 mm is drawn as torn stripes and the floating above 3 mm is exaggerated so that both can be seen. The decal without colour samples the paint of the plate below, which gives the same result as writing only the normal.
+
+Left out on purpose: UDIM, virtual textures and photogrammetry (ways of managing or capturing textures), and Nanite displacement (only Unreal).
+
+## Choose the technique (stage 18)
 Step a4, now with palettes as a fifth answer and seven parts. The order of the lab goes from most to least detail in the shared texture.
+
+Step a5 asks what goes on top of the base: RGB mask, vertex paint, decal or detail map. The two questions to repeat in class: does it follow the model or the place, and does it have a shape of its own?
