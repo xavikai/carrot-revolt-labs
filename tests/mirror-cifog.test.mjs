@@ -54,14 +54,15 @@ test('rejects a tampered deletion manifest before overwriting files', t => {
 
 test('keeps the embed branding filter and adapts public URLs and wordmarks', () => {
   const input='<link rel="stylesheet" href="../../brand.css?v=1">\nCARROT<span>REVOLT LABS · https://carrotrevoltstudio.com/labs/new/';
-  assert.equal(cifogText(input,'https://xavikai.github.io/cifog-lab'),'learn<span>LAB · https://xavikai.github.io/cifog-lab/labs/new/');
+  assert.equal(cifogText(input,'https://xavikai.github.io/cifog-lab'),'arter<span>ACTIVE · https://xavikai.github.io/cifog-lab/labs/new/');
   assert.equal(cifogText('/CIFOG|Carrot\\s+Revolt/'),'/CIFOG|Carrot\\s+Revolt/');
 });
 
-test('the mirror is called LearnLab, keeps student progress keys and follows its repository name', () => {
-  assert.equal(cifogText('Rig Lab · Carrot Revolt Labs'),'Rig Lab · LearnLab');
+test('the mirror is called Arteractive, keeps student progress keys and follows its repository name', () => {
+  assert.equal(cifogText('Rig Lab · Carrot Revolt Labs'),'Rig Lab · Arteractive');
+  assert.equal(cifogText('"ca": "labs del Carrot Revolt."\n"es": "labs del Carrot Revolt."'),'"ca": "labs d\'Arteractive."\n"es": "labs de Arteractive."');
   assert.equal(cifogText("'carrot-revolt-rig:'"),"'cifog-rig:'");
-  assert.equal(mirrorSite('xavikai/learnlab'),'https://xavikai.github.io/learnlab');
+  assert.equal(mirrorSite('xavikai/arteractive'),'https://xavikai.github.io/arteractive');
   assert.equal(mirrorSite('xavikai/carrot-revolt-labs'),'https://xavikai.github.io/cifog-lab');
   assert.equal(mirrorSite(''),'https://xavikai.github.io/cifog-lab');
 });

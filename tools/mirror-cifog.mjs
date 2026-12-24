@@ -11,7 +11,7 @@ const textFiles = /\.(?:html|css|js|mjs|cjs|json|md|txt|svg)$/i;
 export const isManaged = file => !file.split('/').some(part => part === '..' || part.startsWith('.'))
   && file !== 'brand.css' && (directories.test(file) || rootFiles.test(file)) || file === '.nojekyll';
 
-// The public name of the mirror is LearnLab. Browser-storage keys keep the old "cifog" prefix on purpose:
+// The public name of the mirror is Arteractive. Browser-storage keys keep the old "cifog" prefix on purpose:
 // changing them would erase the progress that students have already saved.
 // The public address follows the name of the mirror repository, so renaming it on GitHub needs no change here.
 export function mirrorSite(repository = process.env.GITHUB_REPOSITORY) {
@@ -21,9 +21,14 @@ export function mirrorSite(repository = process.env.GITHUB_REPOSITORY) {
 
 export function cifogText(text, site = mirrorSite()) {
   return text.replaceAll('https://carrotrevoltstudio.com', site)
-    .replaceAll('CARROT<span>REVOLT LABS', 'learn<span>LAB')
-    .replaceAll('CARROT REVOLT <strong>LABS', 'learn <strong>LAB')
-    .replaceAll('Carrot Revolt Labs', 'LearnLab').replaceAll('Carrot Revolt', 'LearnLab')
+    // Tagline: "Learn digital art by trying".
+    .replaceAll('Carrot Revolt Labs · Learn by experimenting', 'Arteractive · Learn digital art by trying')
+    .replaceAll('INTERACTIVE LEARNING', 'LEARN DIGITAL ART BY TRYING').replaceAll('APRENENTATGE INTERACTIU', 'APRÈN ART DIGITAL PROVANT').replaceAll('APRENDIZAJE INTERACTIVO', 'APRENDE ARTE DIGITAL PROBANDO')
+    // Grammar: "d'Arteractive" in Catalan, "de Arteractive" in Spanish.
+    .replace(/("ca": "[^"\n]*?)\bdel? Carrot Revolt(?: Labs)?/g, "$1d'Arteractive").replace(/("es": "[^"\n]*?)\bdel Carrot Revolt(?: Labs)?/g, '$1de Arteractive')
+    .replaceAll('CARROT<span>REVOLT LABS', 'arter<span>ACTIVE')
+    .replaceAll('CARROT REVOLT <strong>LABS', 'arter<strong>active')
+    .replaceAll('Carrot Revolt Labs', 'Arteractive').replaceAll('Carrot Revolt', 'Arteractive')
     .replaceAll('carrot-revolt-labs', 'cifog-lab').replaceAll('carrot-revolt', 'cifog')
     .replace(/^.*<link[^>]*brand\.css[^>]*>\r?\n/gm, '');
 }
