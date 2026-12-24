@@ -73,7 +73,7 @@ function renderChrome() {
 // ─── Stages, guide and step card ─────────────────────────────────────────────
 const solved = i => i === S.step ? !!step().check(S.st) : !!S.done[stage().steps[i].id];
 function renderStages() {
-  $('#lead').innerHTML = `<h1>${x('h1')}</h1><p>${x('lead')}</p>`; $('#keys').innerHTML = x('keys'); $('#add-node').textContent = x('addNode'); $('#disclaimer').textContent = x('disclaimer'); $('#foot-home').textContent = x('home');
+  $('#lead').innerHTML = `<h1>${x('h1')}</h1><p>${x('lead')}</p>`; $('#keys').innerHTML = x('keys'); $('#add-node').textContent = x('addNode'); $('#disclaimer').textContent = x('disclaimer'); { const home = $('#foot-home'); if (home) home.textContent = x('home'); }   // embeds have no link back to the collection
   $('#stage-switch').innerHTML = `<span class="control-label">${x('stage')}</span>` + STAGES.map((s, i) => `<button type="button" class="model-button${i === S.stage ? ' active' : ''}" data-stage="${i}" aria-pressed="${i === S.stage}"><b>${i + 1}</b>${esc(L(s.name))}<small>${esc(s.sub)}</small></button>`).join('');
 }
 function renderGuide() {

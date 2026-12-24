@@ -252,7 +252,7 @@ function draw() {
   const recipe = recipes[Number($('recipe').value)];
   text('chain', recipe.chain);
   text('task', say(recipe.task));
-  $('follow-up').hidden = recipe.mode !== 'Mix';
+  const followUp = $('follow-up'); if (followUp) followUp.hidden = recipe.mode !== 'Mix';   // embeds remove links to other labs
   guide.update();
 }
 

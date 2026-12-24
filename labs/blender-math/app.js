@@ -269,7 +269,7 @@ function draw() {
   text('technical', say(technical));
   text('chain', preset.chain);
   text('task', say(preset.task));
-  $('follow-up').hidden = preset.mode !== 'Greater Than';
+  const followUp = $('follow-up'); if (followUp) followUp.hidden = preset.mode !== 'Greater Than';   // embeds remove links to other labs
   guides.forEach(guide => guide.update());
 }
 
