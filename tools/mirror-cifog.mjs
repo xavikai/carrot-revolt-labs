@@ -11,11 +11,19 @@ const textFiles = /\.(?:html|css|js|mjs|cjs|json|md|txt|svg)$/i;
 export const isManaged = file => !file.split('/').some(part => part === '..' || part.startsWith('.'))
   && file !== 'brand.css' && (directories.test(file) || rootFiles.test(file)) || file === '.nojekyll';
 
-export function cifogText(text) {
-  return text.replaceAll('https://carrotrevoltstudio.com', 'https://xavikai.github.io/cifog-lab')
-    .replaceAll('CARROT<span>REVOLT LABS', 'cifog<span>LAB')
-    .replaceAll('CARROT REVOLT <strong>LABS', 'cifog <strong>LAB')
-    .replaceAll('Carrot Revolt Labs', 'CIFOG Lab').replaceAll('Carrot Revolt', 'CIFOG')
+// The public name of the mirror is LearnLab. Browser-storage keys keep the old "cifog" prefix on purpose:
+// changing them would erase the progress that students have already saved.
+// The public address follows the name of the mirror repository, so renaming it on GitHub needs no change here.
+export function mirrorSite(repository = process.env.GITHUB_REPOSITORY) {
+  const [owner, name] = String(repository || '').split('/');
+  return owner && name && name !== 'carrot-revolt-labs' ? `https://${owner.toLowerCase()}.github.io/${name}` : 'https://xavikai.github.io/cifog-lab';
+}
+
+export function cifogText(text, site = mirrorSite()) {
+  return text.replaceAll('https://carrotrevoltstudio.com', site)
+    .replaceAll('CARROT<span>REVOLT LABS', 'learn<span>LAB')
+    .replaceAll('CARROT REVOLT <strong>LABS', 'learn <strong>LAB')
+    .replaceAll('Carrot Revolt Labs', 'LearnLab').replaceAll('Carrot Revolt', 'LearnLab')
     .replaceAll('carrot-revolt-labs', 'cifog-lab').replaceAll('carrot-revolt', 'cifog')
     .replace(/^.*<link[^>]*brand\.css[^>]*>\r?\n/gm, '');
 }

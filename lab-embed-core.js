@@ -14,7 +14,7 @@ export function isLabLink(href, current) {
 const escape = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function embedTitle(title) {
-  return String(title).replace(/\s*[·|–—-]\s*(?:CIFOG|Carrot\s+Revolt)(?:\s+Labs?)?\s*$/i, '').trim();
+  return String(title).replace(/\s*[·|–—-]\s*(?:LearnLab|CIFOG|Carrot\s+Revolt)(?:\s+Labs?)?\s*$/i, '').trim();
 }
 
 export function isEmbeddedLab(url, framed = false) {

@@ -4,12 +4,12 @@ import { accentText, colorContrast, colorInk, embedCode, embedTheme, embedTitle,
 
 const current = 'https://xavikai.github.io/carrot-revolt-labs/labs/materials/index.html?other=1#step';
 test('embedded headings and iframe titles omit Carrot Revolt Labs branding', () => {
-  for (const title of ['Material Lab · Carrot Revolt Labs', 'Material Lab · Carrot Revolt', 'Material Lab · CIFOG Lab']) {
+  for (const title of ['Material Lab · Carrot Revolt Labs', 'Material Lab · Carrot Revolt', 'Material Lab · CIFOG Lab', 'Material Lab · LearnLab']) {
     assert.equal(embedTitle(title), 'Material Lab');
     const code = embedCode(current, title);
     assert.match(code, /title="Material Lab"/);
     assert.match(code, />Material Lab<\/summary>/);
-    assert.doesNotMatch(code, /Carrot Revolt|CIFOG/);
+    assert.doesNotMatch(code, /Carrot Revolt|CIFOG|LearnLab/);
   }
   assert.equal(embedTitle('GN 01 · El flux de la geometria · Carrot Revolt Labs'), 'GN 01 · El flux de la geometria');
 });

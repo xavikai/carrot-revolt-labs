@@ -1,4 +1,6 @@
-# Automatic Carrot → CIFOG mirror
+# Automatic Carrot → LearnLab mirror
+
+LearnLab is the classroom collection for students, embedded in Moodle. It was called CIFOG Lab until 24 December 2026; "CIFOG" below, the file names and the `cifog-` browser-storage prefix still refer to it. Do not change that prefix: students would lose their saved progress. The public address follows the name of the mirror repository (`GITHUB_REPOSITORY`).
 
 All new content and fixes belong in [Carrot Revolt Labs](https://github.com/xavikai/carrot-revolt-labs), branch `main`. CIFOG is a temporary one-way mirror; changes there do not flow back to Carrot.
 

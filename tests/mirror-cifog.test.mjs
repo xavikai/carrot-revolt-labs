@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { mirror, cifogText } from '../tools/mirror-cifog.mjs';
+import { mirror, cifogText, mirrorSite } from '../tools/mirror-cifog.mjs';
 
 function fixture(t) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'labs-mirror-'));
@@ -54,6 +54,14 @@ test('rejects a tampered deletion manifest before overwriting files', t => {
 
 test('keeps the embed branding filter and adapts public URLs and wordmarks', () => {
   const input='<link rel="stylesheet" href="../../brand.css?v=1">\nCARROT<span>REVOLT LABS · https://carrotrevoltstudio.com/labs/new/';
-  assert.equal(cifogText(input),'cifog<span>LAB · https://xavikai.github.io/cifog-lab/labs/new/');
+  assert.equal(cifogText(input,'https://xavikai.github.io/cifog-lab'),'learn<span>LAB · https://xavikai.github.io/cifog-lab/labs/new/');
   assert.equal(cifogText('/CIFOG|Carrot\\s+Revolt/'),'/CIFOG|Carrot\\s+Revolt/');
+});
+
+test('the mirror is called LearnLab, keeps student progress keys and follows its repository name', () => {
+  assert.equal(cifogText('Rig Lab · Carrot Revolt Labs'),'Rig Lab · LearnLab');
+  assert.equal(cifogText("'carrot-revolt-rig:'"),"'cifog-rig:'");
+  assert.equal(mirrorSite('xavikai/learnlab'),'https://xavikai.github.io/learnlab');
+  assert.equal(mirrorSite('xavikai/carrot-revolt-labs'),'https://xavikai.github.io/cifog-lab');
+  assert.equal(mirrorSite(''),'https://xavikai.github.io/cifog-lab');
 });
