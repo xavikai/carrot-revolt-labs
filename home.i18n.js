@@ -1328,6 +1328,34 @@ export default {
     "ca": "19 labs disponibles",
     "es": "19 labs disponibles"
   },
+  "GAME DEVELOPMENT · 4 LABS": {
+    "ca": "DESENVOLUPAMENT DE JOCS · 4 LABS",
+    "es": "DESARROLLO DE JUEGOS · 4 LABS"
+  },
+  "Build materials in Unreal, optimize assets, bake lighting and export from Blender to Unity.": {
+    "ca": "Crea materials a Unreal, optimitza recursos, calcula la il·luminació i exporta de Blender a Unity.",
+    "es": "Crea materiales en Unreal, optimiza recursos, calcula la iluminación y exporta de Blender a Unity."
+  },
+  "01 / UNREAL ENGINE": {
+    "ca": "01 / UNREAL ENGINE",
+    "es": "01 / UNREAL ENGINE"
+  },
+  "Unreal Materials Lab": {
+    "ca": "Unreal Materials Lab",
+    "es": "Unreal Materials Lab"
+  },
+  "SRGB · INSTANCES · GLASS": {
+    "ca": "SRGB · INSTÀNCIES · VIDRE",
+    "es": "SRGB · INSTANCIAS · VIDRIO"
+  },
+  "Material Editor · sRGB · instances · glass": {
+    "ca": "Material Editor · sRGB · instàncies · vidre",
+    "es": "Material Editor · sRGB · instancias · vidrio"
+  },
+  "A working Material Editor: connect color, normal and packed ORM maps, decide what is sRGB and what is linear, fix Sampler Type errors, create Material Instances with parameters and static switches, choose Opaque, Masked or Translucent, and build glass with Fresnel, refraction and Thin Translucent.": {
+    "ca": "Un Material Editor que funciona: connecta mapes de color, normal i ORM empaquetats, decideix què és sRGB i què és lineal, arregla els errors de Sampler Type, crea Material Instances amb paràmetres i interruptors estàtics, tria entre Opaque, Masked i Translucent, i fes vidre amb Fresnel, refracció i Thin Translucent.",
+    "es": "Un Material Editor que funciona: conecta mapas de color, normal y ORM empaquetados, decide qué es sRGB y qué es lineal, arregla los errores de Sampler Type, crea Material Instances con parámetros e interruptores estáticos, elige entre Opaque, Masked y Translucent, y haz vidrio con Fresnel, refracción y Thin Translucent."
+  },
   "GAME DEVELOPMENT · 3 LABS": {
     "ca": "DESENVOLUPAMENT DE JOCS · 3 LABS",
     "es": "DESARROLLO DE JUEGOS · 3 LABS"

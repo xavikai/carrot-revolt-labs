@@ -91,3 +91,4 @@
 .blender-math-cover { background-image: url('./labs/blender-math/cover.png'); }
 .blender-mix-color-cover { background-image: url('./labs/blender-mix-color/cover.png'); }
 .blender-worn-paint-cover { background-image: url('./labs/blender-worn-paint/cover.png'); }
+.ue-visual{background:radial-gradient(circle at 60% 45%,#2f3338,#17191c 74%)}.ue-visual svg{position:absolute;inset:6% 4% 12%;width:92%;height:82%}.ue-visual .ue-n>rect:nth-child(3n+1){fill:#111;stroke:#000}

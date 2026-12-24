@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#191b1e">
+  <meta name="description" content="Unreal Engine materials: connect texture channels to the main material node, read maps as sRGB or linear, fix Sampler Type errors, build Material Instances with parameters and static switches, choose a Blend Mode, and make glass with Fresnel, refraction and Thin Translucent.">
+  <title>Unreal Materials Lab · Carrot Revolt Labs</title>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css?v=1">
+  <script type="importmap">{"imports":{"three":"../../vendor/three.module.js"}}</script>
+  <link rel="stylesheet" href="../../lab-brief.css?v=9">
+  <script type="module" src="../../lab-brief.js?v=10"></script>
+  <link rel="stylesheet" href="../../brand.css?v=1">
+</head>
+<body>
+  <header class="site-header"><a class="brand" href="../../" aria-label="Carrot Revolt Labs home"><span class="brand-mark">CARROT<span>REVOLT LABS</span></span></a><span class="header-rule" aria-hidden="true"></span><div class="header-title"><span class="header-label">INTERACTIVE STUDIES / UE 01</span><strong>Unreal Materials Lab</strong></div><a class="home-link" href="../../">All labs ↗</a></header>
+  <main>
+    <section class="lab-top">
+      <div class="lab-lead" id="lead" data-no-i18n></div>
+      <div class="model-switch stage-switch" id="stage-switch" role="group" aria-label="Stage" data-no-i18n></div>
+    </section>
+    <ol class="guide" id="guide" aria-label="Steps" data-no-i18n></ol>
+    <section class="ue" id="workspace" aria-label="Unreal-style Material Editor" data-no-i18n>
+      <div class="ue-tabs"><div class="ue-tablist" id="tabs" role="tablist"></div><div class="ue-actions"><span class="ue-shaders" id="shaders"></span><button type="button" class="ue-apply" id="apply">Apply</button></div></div>
+      <div class="ue-body">
+        <div class="ue-left">
+          <div class="ue-bar" id="view-bar"></div>
+          <div class="ue-view" id="view" role="img" aria-label="3D preview"></div>
+          <div class="ue-slots" id="slots"></div>
+        </div>
+        <div class="ue-main">
+          <section class="ue-graph" id="graph" tabindex="0" aria-label="Material graph">
+            <div class="ue-world" id="world"><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div></div>
+            <div class="ue-tools"><button type="button" id="add-node"></button><button type="button" id="fit" title="Home">⛶</button><button type="button" id="zoom-out" aria-label="Zoom out">−</button><button type="button" id="zoom-in" aria-label="Zoom in">+</button></div>
+            <div class="ue-watermark" aria-hidden="true">MATERIAL</div>
+          </section>
+          <section class="ue-asset" id="asset" hidden></section>
+          <div class="ue-log" id="log" role="status" aria-live="polite"></div>
+        </div>
+        <aside class="ue-details" id="details" aria-label="Details"></aside>
+      </div>
+      <div class="ue-browser"><div class="ue-browser-head">Content Browser <small>Content › Materials</small></div><div class="ue-tiles" id="tiles"></div></div>
+      <div class="ue-status"><span id="keys"></span><span id="msg" role="status" aria-live="polite"></span></div>
+    </section>
+    <section class="below" data-no-i18n><div class="step-card" id="step-card"></div></section>
+  </main>
+  <footer data-no-i18n><span>Carrot Revolt Labs · Unreal Materials Lab</span><a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-materials" target="_blank" rel="noopener">Unreal Engine: Materials ↗</a><span id="disclaimer"></span><a href="../../" id="foot-home"></a></footer>
+  <div class="ue-menu" id="menu" hidden data-no-i18n></div>
+  <script type="module" src="./app.js?v=1"></script>
+  <script type="module">import { initI18n } from '../../i18n.js'; initI18n({ dictionaries: [{ 'All labs ↗': { ca: 'Tots els labs ↗', es: 'Todos los labs ↗' } }], mount: '.site-header', append: true });</script>
+</body>
+</html>
